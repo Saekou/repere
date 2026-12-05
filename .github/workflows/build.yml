@@ -20,7 +20,13 @@ jobs:
       - run: node scripts/android-permissions.mjs
       - run: npx capacitor-assets generate --android --iconBackgroundColor '#007aff' --splashBackgroundColor '#007aff'
         continue-on-error: true
-      - run: ./gradlew assembleDebug
+      # Les serveurs de dépendances refusent parfois les demandes (erreur 429) : on réessaie.
+      - run: |
+          for essai in 1 2 3 4; do
+            ./gradlew assembleDebug && exit 0
+            sleep $((essai * 45))
+          done
+          exit 1
         working-directory: android
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk Repere.apk
       - uses: actions/upload-artifact@v4
