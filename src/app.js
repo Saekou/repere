@@ -13,7 +13,7 @@ const $ = s => document.querySelector(s);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('repere-' + k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem('repere-' + k, JSON.stringify(v)); } catch { /* préférence non gardée */ } };
 
-let me = null, places = [], screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
+let viewing = null, me = null, places = [], screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
 let lang = read('lang', 'fr'), theme = read('theme', 'dark'), searched = read('searched', []);
 
 const t = k => T[k][Object.keys(LANG).indexOf(lang)];
@@ -62,6 +62,13 @@ function buildFinder() {
   const input = el('input', { placeholder: t('finder'), autocapitalize: 'none', autocomplete: 'off', enterKeyHint: 'search' });
   const clear = el('button', { className: 'x', ariaLabel: 'Effacer', hidden: true, onclick: () => { input.value = ''; list.replaceChildren(); clear.hidden = true; input.focus(); } }, icon('close'));
   let timer = 0, n = 0;
+  input.onfocus = () => box.classList.add('focus');
+  input.onblur = () => box.classList.remove('focus');
+  box.addEventListener('pointerdown', e => {
+    const r = box.getBoundingClientRect(), d = el('span', { className: 'ripple' });
+    d.style.left = `${e.clientX - r.left - 120}px`; d.style.top = `${e.clientY - r.top - 120}px`;
+    box.append(d); setTimeout(() => d.remove(), 950);
+  });
   input.oninput = () => {
     clear.hidden = !input.value; clearTimeout(timer);
     const q = input.value.trim();
@@ -70,9 +77,9 @@ function buildFinder() {
       const id = ++n; let found = [];
       try { found = await carte.search(q, lang); } catch { /* hors ligne */ }
       if (id !== n) return;
-      list.replaceChildren(...(found.length ? found.slice(0, 6).map(p => el('button', { className: 'frow', onclick: () => { input.value = ''; clear.hidden = true; list.replaceChildren(); input.blur(); openFound(p, true); } },
+      list.replaceChildren(...(found.length ? found.slice(0, 6).map(p => el('button', { className: 'frow', onmousedown: e => e.preventDefault(), onclick: () => { input.value = ''; clear.hidden = true; list.replaceChildren(); input.blur(); openFound(p, true); } },
         dot(p.category), el('div', {}, el('b', { textContent: p.name }), el('span', { textContent: p.address })))) : [el('div', { className: 'empty', textContent: t('none') })]));
-      cascade(list.children);
+      [...list.children].forEach((r, k) => r.animate?.([{ opacity: 0, transform: 'translateY(-12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 55, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' }));
     }, 300);
   };
   box.replaceChildren(el('div', { className: 'fbar' }, icon('search'), input, clear), list);
@@ -112,9 +119,9 @@ async function refreshAccount() {
 async function enter() {
   await attempt(refreshAccount);
   if (!me) return;
-  await intro('', () => { $('#auth').hidden = true; go('home'); }, 1700);
+  await intro('', () => { $('#auth').hidden = true; go('home'); }, 2100);
 }
-async function logout() { await attempt(() => backend.signOut()); me = null; places = []; go('home'); showAuth(); }
+async function logout() { await attempt(() => backend.signOut()); me = null; places = []; viewing = null; go('home'); showAuth(); }
 
 // ----- Écran de chargement : animation 2D du logo ; la carte apparaît à travers l'étoile qui grandit -----
 const S = $('#splash');
@@ -133,9 +140,13 @@ function splashShow(msg, instant) {
 }
 async function splashHide() {
   if (!S.classList.contains('on')) return;
-  const out = S.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' });
-  await (out ? out.finished.catch(() => {}) : wait(0));
-  out?.cancel();
+  const logo = $('#sp-logo');
+  S.style.borderRadius = '0 0 50% 50% / 0 0 70px 70px';
+  const jump = logo.animate?.([{ transform: 'translateY(0) scale(1,1)' }, { transform: 'translateY(10px) scale(1.14,.84)', offset: .2 }, { transform: 'translateY(-60vh) scale(.92,1.18)' }], { duration: 750, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+  const lift = S.animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(-106%)' }], { duration: 900, delay: 120, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
+  await (lift ? lift.finished.catch(() => {}) : wait(0));
+  [jump, lift].forEach(x => x?.cancel());
+  S.style.borderRadius = '';
   S.classList.remove('on', 'play');
 }
 // Affiche le loader, prépare l'application derrière, puis la révèle (les appels s'enchaînent sans se mélanger).
@@ -156,7 +167,7 @@ async function showAuth(message) {
   const pass = el('input', { className: 'field', type: 'password', placeholder: t('password'), autocomplete: signup ? 'new-password' : 'current-password' });
   const handle = el('input', { className: 'field', placeholder: t('username'), maxLength: 20, autocapitalize: 'none' });
   const info = el('p', { textContent: message ? t(message) : '' });
-  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 1500); });
+  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 2000); });
   const logo = [el('img', { className: 'logo', src: './logo.png', alt: 'Findys', style: 'width:84px;height:84px;border-radius:20px;background:#fff;object-fit:cover' }), el('h1', { textContent: 'Findys' }), el('p', { textContent: 'find yourself', style: 'margin-top:-4px;opacity:.6' }), el('p', { textContent: t('welcome') })];
   box.dir = lang === 'ar' ? 'rtl' : 'ltr';
   box.hidden = false;
@@ -255,10 +266,10 @@ function placesBlock(list, own) {
   draw();
   return [...(used.length > 1 ? [chips] : []), holder];
 }
-function profileCard(u, list, own) {
+function profileCard(u, list, own, noStats) {
   const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
   return [
-    el('div', { className: 'phead' }, avatar(u, true), el('div', { className: 'pstats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, t('top')), stat(new Set(list.map(p => p.category)).size, t('cats')))),
+    el('div', { className: 'phead' }, avatar(u, true), noStats ? el('div', { className: 'pstats' }) : el('div', { className: 'pstats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, t('top')), stat(new Set(list.map(p => p.category)).size, t('cats')))),
     el('div', { className: 'pname', textContent: u.name }), el('div', { className: 'sub', textContent: '@' + u.handle }),
     ...(u.bio ? [el('p', { className: 'pbio', textContent: u.bio })] : []),
     ...(own ? [button('editProfile', 'btn pedit', () => go('edit'))] : []),
@@ -292,10 +303,16 @@ const VIEWS = {
   },
   async user(u) {
     title('@' + u.handle, back('search'));
-    $('#content').replaceChildren(...profileCard(u, [], false));
+    const hidden = u.is_private && !(me && me.id === u.id);
+    $('#content').replaceChildren(...profileCard(u, [], false, hidden));
+    if (hidden) {
+      $('#content').append(el('div', { className: 'private' }, el('span', { className: 'lockring' }, icon('lock')), el('b', { textContent: t('privAcc') }), el('span', { textContent: t('privHint') })));
+      return;
+    }
     let list = [];
     if (!(await attempt(async () => { list = await backend.placesOf(u.id); })) || screen[1] !== u) return;
-    $('#content').replaceChildren(...profileCard(u, list, false), el('div', { className: 'gap' }), ...placesBlock(list, false));
+    const seeMap = list.length ? [button('seeMap', 'btn main seemap', () => { viewing = { user: u, places: list }; go('home'); carte.fit(list); })] : [];
+    $('#content').replaceChildren(...profileCard(u, list, false), ...seeMap, el('div', { className: 'gap' }), ...(list.length ? placesBlock(list, false) : [el('div', { className: 'empty', textContent: t('noPublic') })]));
   },
   mine() {
     title(t('mine'));
@@ -316,18 +333,19 @@ const VIEWS = {
     });
     const name = el('input', { className: 'field', value: me.name, maxLength: 30 }), handle = el('input', { className: 'field', value: me.handle, maxLength: 20, autocapitalize: 'none' });
     const bio = el('textarea', { className: 'field', rows: 3, maxLength: 150, value: me.bio });
+    const hasPrivacy = 'is_private' in me, lockSwitch = el('input', { type: 'checkbox', className: 'sw', checked: Boolean(me.is_private) });
     const save = button('save', 'btn main', async () => {
       const h = handle.value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(h)) { error.textContent = t('taken'); return; }
       if (!name.value.trim()) { name.focus(); return; }
       save.disabled = true; error.textContent = '';
       try {
-        await backend.saveProfile({ ...me, name: name.value.trim(), handle: h, bio: bio.value.trim() }, picture);
+        await backend.saveProfile({ ...me, name: name.value.trim(), handle: h, bio: bio.value.trim(), ...(hasPrivacy ? { is_private: lockSwitch.checked } : {}) }, picture);
         await refreshAccount(); go('profile');
       } catch (e) { console.error(e); error.textContent = e.message === 'handle' ? t('taken') : `${t('failed')} : ${e.message || e.code || ''}`; } finally { save.disabled = false; }
     });
     $('#content').replaceChildren(el('label', { className: 'avedit' }, holder, el('span', { className: 'badge' }, icon('camera')), file),
-      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), error, el('div', { style: 'margin-top:14px' }, save));
+      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), ...(hasPrivacy ? [el('label', { className: 'switchrow' }, el('div', {}, el('b', { textContent: t('privSwitch') }), el('span', { className: 'sub', textContent: t('privSwitchHint') })), lockSwitch)] : []), error, el('div', { style: 'margin-top:14px' }, save));
   },
   nearby(point) {
     heading(t('nearby'), point.address);
@@ -457,14 +475,19 @@ const VIEWS = {
 };
 
 function drawPins() {
-  const list = me ? places.filter(p => !filter || p.category === filter).map(p => {
+  const source = viewing ? viewing.places : (me ? places : []);
+  const list = source.filter(p => !filter || p.category === filter).map(p => {
     const element = el('button', { className: 'marker', ariaLabel: p.name, onclick: e => { e.stopPropagation(); go('detail', p); } }, icon(p.category));
     element.style.background = COLOR[p.category];
     return { element, lat: p.lat, lng: p.lng };
-  }) : [];
+  });
   const target = ['nearby', 'detail', 'form'].includes(screen[0]) ? screen[1] : null;
-  if (target && !(me && places.some(p => p.id === target.id))) list.push({ element: el('div', { className: 'here' }), lat: target.lat, lng: target.lng });
+  if (target && !source.some(p => p.id === target.id)) list.push({ element: el('div', { className: 'here' }), lat: target.lat, lng: target.lng });
   carte.markers(list);
+  const chip = $('#viewing');
+  if (viewing && !PAGES.includes(screen[0])) {
+    chip.replaceChildren(el('div', { className: 'chip' }, `${t('mapOf')} ${viewing.user.name}`, el('button', { ariaLabel: t('remove'), onclick: () => { viewing = null; render(); } }, icon('close'))));
+  } else chip.replaceChildren();
 }
 function drawNav() {
   const tab = { home: 'map', settings: 'profile', edit: 'profile', user: 'search' }[screen[0]] || screen[0];
@@ -557,6 +580,6 @@ render();
   await attempt(refreshAccount);
   render();
   if (!me && !read('guest', false) && $('#auth').hidden) showAuth();
-  await wait(Math.max(0, 1700 - (Date.now() - t0)));
+  await wait(Math.max(0, 2200 - (Date.now() - t0)));
   chain = chain.then(splashHide);
 })();

@@ -56,6 +56,7 @@ const backend = (() => {
 
     async saveProfile(profile, avatar) {
       const row = { name: profile.name, handle: profile.handle, bio: profile.bio };
+      if (typeof profile.is_private === 'boolean') row.is_private = profile.is_private;
       if (avatar) row.avatar_path = await upload('avatars', profile.id, avatar);
       const { data, error } = await sb.from('profiles').update(row).eq('id', profile.id).select('id');
       if (error) throw new Error(error.code === '23505' ? 'handle' : error.message);

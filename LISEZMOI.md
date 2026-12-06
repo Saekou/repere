@@ -14,6 +14,11 @@ Application Android et iPhone (un seul code, dossier `src/`), compilée par GitH
 
 Ne jamais coller la clé secrète (`service_role` / `sb_secret_`).
 
+## Mise à jour d'une base déjà créée
+Si vous aviez déjà exécuté `supabase/base.sql` avant l'ajout des profils privés, exécutez une fois
+`supabase/mise-a-jour-1.sql` de la même façon (« SQL Editor » > « Run »). Sans cela, l'application fonctionne
+mais l'option « Profil privé » n'apparaît pas.
+
 ## Google et Twitch (facultatif)
 Créer des identifiants chez Google Cloud ou dev.twitch.tv avec l'adresse de retour indiquée par
 Supabase, puis activer le fournisseur dans Supabase. Le bouton apparaît alors dans l'application,

@@ -4,6 +4,7 @@ create table public.profiles (
   handle text not null unique check (handle ~ '^[a-z0-9_]{3,20}$'),
   name text not null check (char_length(name) between 1 and 30),
   bio text not null default '' check (char_length(bio) <= 150),
+  is_private boolean not null default false,
   avatar_path text check (avatar_path is null or starts_with(avatar_path, id::text || '/')),
   created_at timestamptz not null default now()
 );
@@ -38,13 +39,16 @@ alter table public.places enable row level security;
 alter table public.reports enable row level security;
 
 grant select on public.profiles, public.places to anon, authenticated;
-grant update (handle, name, bio, avatar_path) on public.profiles to authenticated;
+grant update (handle, name, bio, avatar_path, is_private) on public.profiles to authenticated;
 grant insert, update, delete on public.places to authenticated;
 grant insert on public.reports to authenticated;
 
 create policy "profils visibles" on public.profiles for select using (true);
 create policy "modifier son profil" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
-create policy "lire les lieux publics ou les siens" on public.places for select using (is_public or user_id = auth.uid());
+create policy "lire les lieux publics ou les siens" on public.places for select using (
+  user_id = auth.uid()
+  or (is_public and not exists (select 1 from public.profiles p where p.id = places.user_id and p.is_private))
+);
 create policy "ajouter les siens" on public.places for insert with check (user_id = auth.uid());
 create policy "modifier les siens" on public.places for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "supprimer les siens" on public.places for delete using (user_id = auth.uid());
@@ -79,5 +83,5 @@ create policy "supprimer ses fichiers" on storage.objects for delete to authenti
   using (bucket_id in ('media','avatars') and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "voir ses fichiers ou ceux des lieux publics" on storage.objects for select using (
   (bucket_id in ('media','avatars') and (storage.foldername(name))[1] = auth.uid()::text)
-  or (bucket_id = 'media' and exists (select 1 from public.places p where p.media_path = storage.objects.name and p.is_public))
+  or (bucket_id = 'media' and exists (select 1 from public.places pl join public.profiles pr on pr.id = pl.user_id where pl.media_path = storage.objects.name and pl.is_public and not pr.is_private))
 );

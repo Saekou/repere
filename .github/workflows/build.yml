@@ -18,8 +18,21 @@ jobs:
       - run: npm run www
       - run: npx cap add android
       - run: node scripts/android-permissions.mjs
-      - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#0b0d12' --splashBackgroundColorDark '#0b0d12'
         continue-on-error: true
+      - name: Écran de démarrage uni (Android 12 et plus)
+        run: |
+          python3 - <<'EOF'
+          import os,re
+          os.makedirs('android/app/src/main/res/drawable',exist_ok=True)
+          open('android/app/src/main/res/drawable/splash_empty.xml','w').write('<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#00000000"/><size android:width="1dp" android:height="1dp"/></shape>\n')
+          p='android/app/src/main/res/values/styles.xml'
+          s=open(p).read()
+          print(s)
+          if 'Theme.SplashScreen' in s and 'windowSplashScreenBackground' not in s:
+              s=re.sub(r'(<style name="AppTheme.NoActionBarLaunch"[^>]*>)',r'\1\n        <item name="windowSplashScreenBackground">#0b0d12</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>',s,1)
+              open(p,'w').write(s); print('patched')
+          EOF
       # Les serveurs de dépendances refusent parfois les demandes (erreur 429) : on réessaie.
       - run: |
           for essai in 1 2 3 4; do
@@ -50,7 +63,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" $P
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" $P
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string fr.repere.app" $P
-      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#0b0d12' --splashBackgroundColorDark '#0b0d12'
         continue-on-error: true
       - run: >
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release

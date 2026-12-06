@@ -34,3 +34,8 @@ const MORE = {
 Object.assign(T, MORE);
 Object.assign(T, { failed: ['Échec', 'Failed', 'Error', 'فشل'] });
 Object.assign(T, { finder: ['Pays, ville ou adresse', 'Country, city or address', 'País, ciudad o dirección', 'دولة، مدينة أو عنوان'] });
+Object.assign(T, {
+  privAcc: ['Ce profil est privé', 'This profile is private', 'Este perfil es privado', 'هذا الملف خاص'], privHint: ['Seul son propriétaire peut voir ses lieux.', 'Only the owner can see these places.', 'Solo su dueño puede ver estos lugares.', 'المالك فقط يمكنه رؤية الأماكن.'],
+  privSwitch: ['Profil privé', 'Private profile', 'Perfil privado', 'ملف خاص'], privSwitchHint: ['Personne d’autre ne voit vos lieux, même publics.', 'Nobody else sees your places, even public ones.', 'Nadie más ve tus lugares, ni los públicos.', 'لا أحد يرى أماكنك حتى العامة.'],
+  seeMap: ['Voir sa carte', 'See their map', 'Ver su mapa', 'عرض خريطته'], mapOf: ['Carte de', 'Map of', 'Mapa de', 'خريطة'], noPublic: ['Aucun lieu public pour le moment.', 'No public places yet.', 'Aún no hay lugares públicos.', 'لا أماكن عامة بعد.'],
+});

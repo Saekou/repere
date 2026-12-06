@@ -42,6 +42,12 @@ const carte = (() => {
     center() { const c = map?.getCenter(); return c ? { lat: c.lat, lng: c.lng } : { lat: 48.85, lng: 2.35 }; },
     globe: () => map?.flyTo({ zoom: 1, pitch: 0, bearing: 0, padding: { bottom: 0 }, duration: 3000 }),
     zoom: d => (d > 0 ? map?.zoomIn() : map?.zoomOut()),
+    fit(list) {
+      if (!map || !list.length) return;
+      if (list.length === 1) { map.flyTo({ center: [list[0].lng, list[0].lat], zoom: 14, padding: { bottom: 0 } }); return; }
+      const lngs = list.map(p => p.lng), lats = list.map(p => p.lat);
+      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 140, bottom: 120, left: 60, right: 60 }, maxZoom: 15, duration: 1600 });
+    },
     goTo: (p, zoom = 16) => map?.flyTo({ center: [p.lng, p.lat], zoom, padding: { bottom: 0 } }),
     // Cadre le point au-dessus du panneau et attend que les commerces soient chargés.
     async focus(p) {
