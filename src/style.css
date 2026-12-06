@@ -182,14 +182,30 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
 .done svg{width:92px;height:92px}.done circle{fill:none;stroke:#30d158;stroke-width:4;stroke-dasharray:176;stroke-dashoffset:176;animation:draw .6s ease-out forwards}
 .done path{fill:none;stroke:#30d158;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;stroke-dashoffset:50;animation:draw .4s .45s ease-out forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
-/* écran de chargement */
-#splash{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0b0d12;color:#fff}
+/* écran de chargement : animation 2D du logo, la carte se révèle à travers l'étoile */
+#splash{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;--sp-bg:#0b0d12;--sp-ink:#fff;--sp-acc:#4d8dff}
+[data-theme=light] #splash{--sp-bg:#f5f7fb;--sp-ink:#111;--sp-acc:#0a84ff}
 #splash.on{display:flex}
-.sp-logo{width:96px;height:96px;border-radius:24px;background:#fff;object-fit:cover;animation:rise .7s cubic-bezier(.22,1,.36,1) both}
-.sp-name{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-top:18px;animation:rise .7s .1s cubic-bezier(.22,1,.36,1) both}
-#sp-msg{min-height:22px;margin-top:6px;color:#9aa4bd;font-size:15px}
-@keyframes rise{from{opacity:0;transform:translateY(12px)}}
-[data-theme=light] #splash{background:#f5f7fb;color:#111}[data-theme=light] #sp-msg{color:#5b6477}
+#sp-cover{position:absolute;inset:0;width:100%;height:100%}#sp-cover .bg{fill:var(--sp-bg)}
+#sp-logo{position:relative;width:200px;height:240px;overflow:visible;margin-top:-24px}
+#sp-logo *{transform-box:fill-box}
+.sp-body{fill:var(--sp-ink)}.sp-star{fill:var(--sp-bg);transform-origin:50% 50%}
+.sp-shadow{fill:var(--sp-ink);opacity:.3;transform-origin:50% 50%}
+.sp-ping{fill:none;stroke:var(--sp-acc);stroke-width:2.5;vector-effect:non-scaling-stroke;transform-origin:50% 50%;opacity:0}
+.sp-pin{transform-origin:50% 100%}
+.sp-spark{fill:none;stroke:var(--sp-acc);stroke-width:3;stroke-linecap:round;opacity:0;transform-box:view-box;transform-origin:100px 92px}
+#splash.play .sp-pin{animation:pinDrop .95s both}
+#splash.play .sp-shadow{animation:shadow .95s both}
+#splash.play .sp-star{animation:starPop .75s .55s cubic-bezier(.3,1.5,.5,1) both,glint 2.6s 1.5s ease-in-out infinite}
+#splash.play .sp-spark{animation:spark .7s .6s ease-out both}
+#splash.play .sp-ping{animation:ping 1.9s .45s cubic-bezier(.2,.6,.3,1) infinite}
+#splash.play .sp-ping.p2{animation-delay:1.4s}
+@keyframes pinDrop{0%{transform:translateY(-240px) scale(.94,1.1);opacity:0;animation-timing-function:cubic-bezier(.55,0,.9,.55)}10%{opacity:1}48%{transform:translateY(0) scale(1.14,.8);animation-timing-function:cubic-bezier(.2,.7,.3,1)}66%{transform:translateY(-30px) scale(.96,1.05);animation-timing-function:ease-in}82%{transform:translateY(0) scale(1.05,.95)}100%{transform:none;opacity:1}}
+@keyframes shadow{0%{transform:scale(.1);opacity:0}48%{transform:scale(1.3);opacity:.45}66%{transform:scale(.8);opacity:.2}100%{transform:scale(1);opacity:.3}}
+@keyframes starPop{0%{transform:scale(0) rotate(-200deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes glint{0%,100%{transform:none}50%{transform:scale(1.14) rotate(8deg)}}
+@keyframes spark{0%{opacity:0;transform:scale(.5)}35%{opacity:1}100%{opacity:0;transform:scale(1.35)}}
+@keyframes ping{0%{transform:scale(.4);opacity:0}12%{opacity:.9}100%{transform:scale(8);opacity:0}}
 /* corrections */
 #content{overflow-x:hidden}
 .cats{margin:0 -16px;padding:4px 16px}

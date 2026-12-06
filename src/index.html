@@ -20,9 +20,20 @@
   <div id="auth" hidden></div>
 </div>
 <div id="splash" class="on">
-  <img class="sp-logo" src="./logo.png" alt="">
-  <div class="sp-name">Findys</div>
-  <div id="sp-msg"></div>
+  <svg id="sp-cover" aria-hidden="true">
+    <defs><mask id="sp-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="#fff"/><g id="sp-hole-g"><path id="sp-hole-star" fill="#000" d="M0.00 -26.00 L6.35 -8.74 L24.73 -8.03 L10.27 3.34 L15.28 21.03 L0.00 10.80 L-15.28 21.03 L-10.27 3.34 L-24.73 -8.03 L-6.35 -8.74Z"/></g></mask></defs>
+    <rect class="bg" width="100%" height="100%" mask="url(#sp-hole)"/>
+  </svg>
+  <svg id="sp-logo" viewBox="0 0 200 240" aria-hidden="true">
+    <ellipse class="sp-shadow" cx="100" cy="196" rx="24" ry="5"/>
+    <ellipse class="sp-ping p1" cx="100" cy="196" rx="12" ry="4.5"/>
+    <ellipse class="sp-ping p2" cx="100" cy="196" rx="12" ry="4.5"/>
+    <g class="sp-pin">
+      <path class="sp-body" d="M100 190 C100 190 48 132 48 94 A52 52 0 0 1 152 94 C152 132 100 190 100 190Z"/>
+      <g class="sp-spark"><path d="M100 46V36M134 58l7-7M66 58l-7-7M150 92h10M40 92h10M126 126l7 7"/></g>
+      <path class="sp-star" d="M100.00 66.00 L106.35 83.26 L124.73 83.97 L110.27 95.34 L115.28 113.03 L100.00 102.80 L84.72 113.03 L89.73 95.34 L75.27 83.97 L93.65 83.26Z"/>
+    </g>
+  </svg>
 </div>
 <script src="./maplibre-gl.js"></script>
 <script src="./supabase.js"></script>

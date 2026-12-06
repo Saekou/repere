@@ -112,26 +112,41 @@ async function refreshAccount() {
 async function enter() {
   await attempt(refreshAccount);
   if (!me) return;
-  await intro(`${t('hello')} ${me.name}`, () => { $('#auth').hidden = true; go('home'); }, 1200);
+  await intro('', () => { $('#auth').hidden = true; go('home'); }, 1900);
 }
 async function logout() { await attempt(() => backend.signOut()); me = null; places = []; go('home'); showAuth(); }
 
-// ----- Écran de chargement : le logo, un fondu, rien d'autre -----
+// ----- Écran de chargement : animation 2D du logo ; la carte apparaît à travers l'étoile qui grandit -----
 const S = $('#splash');
 let chain = Promise.resolve();
+function splashPlay() {
+  S.classList.remove('play'); void S.offsetWidth; S.classList.add('play');
+  $('#sp-hole-g').style.transform = 'translate(0px,0px) scale(0)';
+  S.querySelector('.sp-star').style.visibility = '';
+}
 function splashShow(msg, instant) {
-  $('#sp-msg').textContent = msg || '';
   const was = S.classList.contains('on');
   S.classList.add('on');
-  if (instant || was) return Promise.resolve();
-  S.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-  return wait(250);
+  if (was && S.classList.contains('play')) return Promise.resolve();
+  splashPlay();
+  return Promise.resolve();
 }
 async function splashHide() {
   if (!S.classList.contains('on')) return;
-  await (S.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}));
-  S.getAnimations?.().forEach(x => x.cancel());
-  S.classList.remove('on');
+  const logo = $('#sp-logo'), star = S.querySelector('.sp-star'), hole = $('#sp-hole-g'), bb = $('#sp-hole-star').getBBox();
+  const r = star.getBoundingClientRect(), l = logo.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const s0 = r.width / bb.width, s1 = (Math.hypot(innerWidth, innerHeight) / 2 + Math.hypot(cx - innerWidth / 2, cy - innerHeight / 2)) / 10 * 1.15;
+  const at = s => `translate(${cx}px,${cy}px) scale(${s}) translate(${-(bb.x + bb.width / 2)}px,${-(bb.y + bb.height / 2)}px)`;
+  star.style.visibility = 'hidden';
+  logo.style.transformOrigin = `${cx - l.left}px ${cy - l.top}px`;
+  const ease = 'cubic-bezier(.7,0,.25,1)';
+  const out = logo.animate?.([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 480, easing: 'cubic-bezier(.4,0,.9,.5)', fill: 'forwards' });
+  const open = hole.animate?.([{ transform: at(s0) }, { transform: at(s1) }], { duration: 1050, easing: ease, fill: 'forwards' });
+  await (open ? open.finished.catch(() => {}) : wait(0));
+  [out, open].forEach(x => x?.cancel());
+  logo.style.transformOrigin = '';
+  S.classList.remove('on', 'play');
 }
 // Affiche le loader, prépare l'application derrière, puis la révèle (les appels s'enchaînent sans se mélanger).
 function intro(msg, prepare, min = 1400) {
@@ -151,7 +166,7 @@ async function showAuth(message) {
   const pass = el('input', { className: 'field', type: 'password', placeholder: t('password'), autocomplete: signup ? 'new-password' : 'current-password' });
   const handle = el('input', { className: 'field', placeholder: t('username'), maxLength: 20, autocapitalize: 'none' });
   const info = el('p', { textContent: message ? t(message) : '' });
-  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 800); });
+  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 1900); });
   const logo = [el('img', { className: 'logo', src: './logo.png', alt: 'Findys', style: 'width:84px;height:84px;border-radius:20px;background:#fff;object-fit:cover' }), el('h1', { textContent: 'Findys' }), el('p', { textContent: 'find yourself', style: 'margin-top:-4px;opacity:.6' }), el('p', { textContent: t('welcome') })];
   box.dir = lang === 'ar' ? 'rtl' : 'ltr';
   box.hidden = false;
@@ -550,7 +565,7 @@ function leave() { if (Date.now() < quietUntil || away) return; away = Date.now(
 function comeBack() {
   if (!away) return;
   away = 0;
-  intro('', () => attempt(refreshAccount).then(render), 800);
+  intro('', () => attempt(refreshAccount).then(render), 1500);
 }
 if (nativeApp) nativeApp.addListener('appStateChange', ({ isActive }) => (isActive ? comeBack() : leave()));
 else document.addEventListener('visibilitychange', () => (document.hidden ? leave() : comeBack()));
@@ -563,6 +578,6 @@ render();
   await attempt(refreshAccount);
   render();
   if (!me && !read('guest', false) && $('#auth').hidden) showAuth();
-  await wait(Math.max(0, 1200 - (Date.now() - t0)));
+  await wait(Math.max(0, 2000 - (Date.now() - t0)));
   chain = chain.then(splashHide);
 })();
