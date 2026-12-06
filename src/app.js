@@ -87,46 +87,26 @@ async function refreshAccount() {
 async function enter() {
   await attempt(refreshAccount);
   if (!me) return;
-  await intro(`${t('hello')} ${me.name}`, () => { $('#auth').hidden = true; go('home'); }, 1700);
+  await intro(`${t('hello')} ${me.name}`, () => { $('#auth').hidden = true; go('home'); }, 1200);
 }
 async function logout() { await attempt(() => backend.signOut()); me = null; places = []; go('home'); showAuth(); }
 
-// ----- Écran de chargement et révélation de l'application -----
-const S = $('#splash'), irisOK = Boolean(window.CSS && CSS.registerProperty);
-let sparks = null, chain = Promise.resolve();
+// ----- Écran de chargement : le logo, un fondu, rien d'autre -----
+const S = $('#splash');
+let chain = Promise.resolve();
 function splashShow(msg, instant) {
   $('#sp-msg').textContent = msg || '';
   const was = S.classList.contains('on');
-  S.classList.add('on'); S.classList.remove('iris');
-  if (isDark()) { sparks ||= new Stars($('#sp-stars')); sparks.resize(); sparks.start(); }
+  S.classList.add('on');
   if (instant || was) return Promise.resolve();
-  S.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
-  return wait(280);
-}
-function appIn() {
-  const go = (node, frames, o) => node?.animate?.(frames, { duration: 700, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards', ...o });
-  go($('#map'), [{ transform: 'scale(1.12)', opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 1400 });
-  go($('#stars'), [{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 1400 });
-  go($('#nav'), [{ transform: 'translateY(110%)' }, { transform: 'none' }], { delay: 350, duration: 800 });
-  $('#tools').querySelectorAll('button').forEach((b, i) => go(b, [{ opacity: 0, transform: 'translateX(40px) scale(.7)' }, { opacity: 1, transform: 'none' }], { delay: 500 + i * 90 }));
-  go($('#sheet'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], { delay: 300 });
+  S.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+  return wait(250);
 }
 async function splashHide() {
   if (!S.classList.contains('on')) return;
-  appIn();
-  const logo = S.querySelector('.sp-logo');
-  if (irisOK) {
-    S.classList.add('iris');
-    logo.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' });
-    const a = S.animate?.([{ '--r': '-15%' }, { '--r': '112%' }], { duration: 1200, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
-    await (a ? a.finished.catch(() => {}) : wait(0));
-    a?.cancel();
-  } else {
-    await (S.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {}));
-  }
+  await (S.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}));
   S.getAnimations?.().forEach(x => x.cancel());
-  logo.getAnimations?.().forEach(x => x.cancel());
-  S.classList.remove('on', 'iris'); sparks?.stop();
+  S.classList.remove('on');
 }
 // Affiche le loader, prépare l'application derrière, puis la révèle (les appels s'enchaînent sans se mélanger).
 function intro(msg, prepare, min = 1400) {
@@ -146,7 +126,7 @@ async function showAuth(message) {
   const pass = el('input', { className: 'field', type: 'password', placeholder: t('password'), autocomplete: signup ? 'new-password' : 'current-password' });
   const handle = el('input', { className: 'field', placeholder: t('username'), maxLength: 20, autocapitalize: 'none' });
   const info = el('p', { textContent: message ? t(message) : '' });
-  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 1000); });
+  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 800); });
   const logo = [el('img', { className: 'logo', src: './logo.png', alt: 'Findys', style: 'width:84px;height:84px;border-radius:20px;background:#fff;object-fit:cover' }), el('h1', { textContent: 'Findys' }), el('p', { textContent: 'find yourself', style: 'margin-top:-4px;opacity:.6' }), el('p', { textContent: t('welcome') })];
   box.dir = lang === 'ar' ? 'rtl' : 'ltr';
   box.hidden = false;
@@ -208,11 +188,11 @@ async function results() {
     if (q.length > 2) { if (!(await attempt(async () => { list = await carte.search(q); })) || !current()) return; }
     else if (filter) list = carte.pois().sort((a, b) => carte.metres(carte.center(), a) - carte.metres(carte.center(), b));
     list = list.filter(p => !filter || p.category === filter).slice(0, 30);
-    box.replaceChildren(categories(), group(...(list.length ? list.map(p => row(p, p.address || t(p.category), () => { go(me ? 'form' : 'detail', p); })) : [empty('none')])));
+    box.replaceChildren(categories(), ...(list.length ? [group(...list.map(p => row(p, p.address || t(p.category), () => { go(me ? 'form' : 'detail', p); })))] : q ? [empty('none')] : []));
     cascade(box.querySelectorAll('.row'));
     return;
   }
-  if (!backend.ready) { box.replaceChildren(empty('notReady')); return; }
+  if (!backend.ready) { box.replaceChildren(); return; }
   let list = [], old = [];
   if (!(await attempt(async () => { list = await backend.findProfiles(q); old = q ? [] : await backend.profilesById(searched); })) || !current()) return;
   const out = [];
@@ -222,42 +202,38 @@ async function results() {
       button('clear', 'link', () => { searched = []; write('searched', searched); results(); })),
     group(...old.map(u => userRow(u, el('button', { className: 'circle', ariaLabel: t('remove'), onclick: () => { searched = searched.filter(x => x !== u.id); write('searched', searched); results(); } }, icon('close'))))));
   }
-  if (!q) out.push(el('h3', { textContent: t('suggest') }));
-  out.push(el('div', { style: q ? 'margin-top:14px' : '' }, group(...(list.length ? list.map(u => userRow(u)) : [empty('none')]))));
+  if (!q && list.length) out.push(el('h3', { textContent: t('suggest') }));
+  if (list.length) out.push(el('div', { style: q ? 'margin-top:14px' : '' }, group(...list.map(u => userRow(u)))));
+  else if (q) out.push(empty('none'));
   box.replaceChildren(...out);
   cascade(box.querySelectorAll('.row'));
 }
 
-function hero(u, own) {
-  const cover = el('div', { className: 'cover' });
-  cover.style.setProperty('--h', hue(u.handle));
-  const who = el('div', { className: 'who' }, el('div', { className: 'ring' }, avatar(u, true)), el('h2', { textContent: u.name }), el('div', { className: 'tag', textContent: '@' + u.handle }),
-    ...(u.bio ? [el('p', { className: 'bio', textContent: u.bio })] : []), ...(own ? [button('editProfile', 'btn main', () => go('edit'))] : []));
-  return [cover, who];
+// Profil : photo + chiffres, nom, bio, puis lieux filtrables.
+function placesBlock(list, own) {
+  const used = Object.keys(COLOR).filter(c => list.some(p => p.category === c));
+  let pick = null;
+  const holder = el('div');
+  const chips = el('div', { className: 'cats chips' });
+  const draw = () => {
+    chips.replaceChildren(...used.map(c => el('button', { className: 'cat' + (pick && pick !== c ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
+    const shown = list.filter(p => !pick || p.category === pick);
+    holder.replaceChildren(shown.length ? group(...shown.map(p => {
+      const lock = me && p.user_id === me.id && !p.is_public ? ' · ' + t('private') : '';
+      return row(p, [t(p.category), p.rating ? '★ ' + p.rating : ''].filter(Boolean).join(' · ') + lock, () => go('detail', p));
+    })) : el('div', { className: 'empty', textContent: own ? t('emptyHint') : '' }));
+  };
+  draw();
+  return [...(used.length > 1 ? [chips] : []), holder];
 }
-// Chiffres, répartition par catégorie et liste des lieux.
-function showcase(list, own) {
-  const counts = {};
-  list.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
-  const used = Object.keys(COLOR).filter(c => counts[c]);
-  const nums = [[list.length, 'other', 'placesTab'], [list.filter(p => p.rating >= 4).length, 'star', 'top'], [used.length, 'map', 'cats']];
-  const cards = el('div', { className: 'stat3' }, ...nums.map(([n, i, k]) => {
-    const b = el('b', { textContent: '0' }); countUp(b, n);
-    return el('div', { className: 'card' }, el('span', { className: 'chip' }, icon(i)), b, el('span', { className: 'sub', textContent: t(k) }));
-  }));
-  const bar = el('div', { className: 'bar' }, ...used.map((c, i) => { const s = el('i'); s.style.cssText = `flex:${counts[c]};background:${COLOR[c]};animation-delay:${i * 80}ms`; return s; }));
-  const legend = el('div', { className: 'legend' }, ...used.map(c => { const i = el('i'); i.style.background = COLOR[c]; return el('span', {}, i, `${t(c)} ${counts[c]}`); }));
-  return [cards, ...(used.length ? [bar, legend] : []), el('h3', { className: 'sec', textContent: t(own ? 'mine' : 'placesTab') }), el('div', { className: 'pad' }, placeGrid(list))];
-}
-function placeGrid(list) {
-  if (!list.length) return el('div', { className: 'empty pad', textContent: t(me ? 'emptyHint' : 'empty') });
-  return el('div', { className: 'grid' }, ...list.map(p => {
-    const c = el('button', { className: 'pcard', onclick: () => go('detail', p) }, dot(p.category), el('b', { textContent: p.name }),
-      el('span', { className: 'sub', textContent: [t(p.category), p.rating ? '★ ' + p.rating : ''].filter(Boolean).join(' · ') }),
-      ...(me && p.user_id === me.id && !p.is_public ? [el('span', { className: 'lock', title: t('private') }, icon('lock'))] : []));
-    c.style.setProperty('--cg', rgba(COLOR[p.category], .3));
-    return c;
-  }));
+function profileCard(u, list, own) {
+  const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
+  return [
+    el('div', { className: 'phead' }, avatar(u, true), el('div', { className: 'pstats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, t('top')), stat(new Set(list.map(p => p.category)).size, t('cats')))),
+    el('div', { className: 'pname', textContent: u.name }), el('div', { className: 'sub', textContent: '@' + u.handle }),
+    ...(u.bio ? [el('p', { className: 'pbio', textContent: u.bio })] : []),
+    ...(own ? [button('editProfile', 'btn pedit', () => go('edit'))] : []),
+  ];
 }
 // Un sélecteur de fichier : l'application ne doit pas croire qu'on la quitte.
 const picker = (input, onpick) => { input.className = 'vh'; input.onclick = quiet; input.onchange = e => onpick(e.target.files[0]); return input; };
@@ -278,31 +254,29 @@ const VIEWS = {
       pill.style.transform = k === 'places' ? `translateX(${side * 100}%)` : '';
       buttons.forEach((b, i) => b.classList.toggle('on', i === (k === 'places' ? 1 : 0)));
       const box = $('#results'), ease = 'cubic-bezier(.22,1,.36,1)';
-      const swap = () => { box.replaceChildren(empty('loading')); results(); box.animate?.([{ opacity: 0, transform: `translateX(${28 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); };
+      const swap = () => { box.replaceChildren(); results(); box.animate?.([{ opacity: 0, transform: `translateX(${28 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); };
       const out = box.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-28 * dir}px)` }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
       if (out) out.finished.then(() => { out.cancel(); swap(); }).catch(swap); else swap();
     }
-    $('#content').replaceChildren(el('div', { className: 'big' }, icon('search'), input), el('div', { className: 'tabs', style: 'margin-top:12px' }, pill, ...buttons), el('div', { id: 'results', style: 'margin-top:4px' }, empty('loading')));
+    $('#content').replaceChildren(el('div', { className: 'big' }, icon('search'), input), el('div', { className: 'tabs', style: 'margin-top:12px' }, pill, ...buttons), el('div', { id: 'results', style: 'margin-top:4px' }));
     results();
   },
   async user(u) {
     title('@' + u.handle, back('search'));
-    const [cover, who] = hero(u, false);
-    $('#content').replaceChildren(cover, who, el('div', { className: 'empty pad', textContent: t('loading') }));
+    $('#content').replaceChildren(...profileCard(u, [], false));
     let list = [];
     if (!(await attempt(async () => { list = await backend.placesOf(u.id); })) || screen[1] !== u) return;
-    $('#content').replaceChildren(cover, who, ...showcase(list, false));
-    cascade($('#content').children);
+    $('#content').replaceChildren(...profileCard(u, list, false), el('div', { className: 'gap' }), ...placesBlock(list, false));
   },
   mine() {
     title(t('mine'));
     if (!me) return gate();
-    $('#content').replaceChildren(placeGrid(places));
+    $('#content').replaceChildren(...placesBlock(places, true));
   },
   profile() {
     if (!me) { title(t('profile')); return gate(); }
     title(t('profile'), el('button', { id: 'burger', ariaLabel: 'Menu', onclick: () => { $('#menu').hidden = !$('#menu').hidden; } }, icon('menu')));
-    $('#content').replaceChildren(...hero(me, true), ...showcase(places, true));
+    $('#content').replaceChildren(...profileCard(me, places, true), el('div', { className: 'gap' }), ...placesBlock(places, true));
   },
   edit() {
     title(t('editProfile'), back('profile'));
@@ -449,7 +423,7 @@ const VIEWS = {
     });
     $('#content').replaceChildren(el('h3', { textContent: t('theme') }), group(...['auto', 'light', 'dark'].map(k => option(t(k), theme === k, () => { theme = k; write('theme', k); render(); }))),
       el('h3', { textContent: t('language') }), group(...Object.entries(LANG).map(([k, v]) => option(v, lang === k, () => { lang = k; write('lang', k); render(); }))),
-      ...(me ? [remove] : []));
+      ...(me ? [remove] : []), el('p', { className: 'credit', textContent: 'Cartes © OpenStreetMap, OpenFreeMap, OpenMapTiles' }));
   },
 };
 
@@ -484,7 +458,6 @@ function render() {
   carte.theme(isDark());
   sheet.hidden = name === 'home';
   sheet.classList.toggle('page', PAGES.includes(name));
-  sheet.classList.toggle('hero', (name === 'profile' && Boolean(me)) || name === 'user');
   $('#menu').hidden = true;
   $('#tools').style.display = name === 'home' ? '' : 'none';
   const same = name === shownScreen, top = $('#content').scrollTop;
@@ -540,14 +513,9 @@ nativeApp?.addListener('appUrlOpen', ({ url }) => returned(url));
 
 const sky = new Stars($('#stars'));
 carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
-  const far = zoom < 6, halo = $('#halo');
+  const far = zoom < 6;
   $('#stars').style.visibility = far ? 'visible' : 'hidden';
-  if (far) {
-    sky.shift(c.lng, c.lat); sky.start();
-    // Halo bleu autour de la Terre : sa taille suit celle du globe.
-    const radius = 81.5 * 2 ** zoom / Math.cos(Math.min(Math.abs(c.lat), 80) * Math.PI / 180), size = Math.min(radius * 2.7, 3200);
-    halo.style.width = halo.style.height = `${size}px`; halo.style.opacity = zoom > 4 ? Math.max(0, 6 - zoom) / 2 : 1;
-  } else { sky.stop(); halo.style.opacity = 0; }
+  if (far) sky.start(); else sky.stop();
 });
 // Quitter l'application puis y revenir : le loader couvre l'écran, les données se rafraîchissent, puis l'application se révèle.
 let away = 0;
@@ -555,7 +523,7 @@ function leave() { if (Date.now() < quietUntil || away) return; away = Date.now(
 function comeBack() {
   if (!away) return;
   away = 0;
-  intro('', () => attempt(refreshAccount).then(render), 1100);
+  intro('', () => attempt(refreshAccount).then(render), 800);
 }
 if (nativeApp) nativeApp.addListener('appStateChange', ({ isActive }) => (isActive ? comeBack() : leave()));
 else document.addEventListener('visibilitychange', () => (document.hidden ? leave() : comeBack()));
@@ -568,6 +536,6 @@ render();
   await attempt(refreshAccount);
   render();
   if (!me && !read('guest', false) && $('#auth').hidden) showAuth();
-  await wait(Math.max(0, 1800 - (Date.now() - t0)));
+  await wait(Math.max(0, 1200 - (Date.now() - t0)));
   chain = chain.then(splashHide);
 })();

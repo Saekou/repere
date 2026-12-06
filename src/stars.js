@@ -67,8 +67,7 @@ class Stars {
     const dx = (this.w - this.gw) / 2 + this.off.x, dy = (this.h - this.gh) / 2 + this.off.y;
     g.drawImage(this.bg, dx, dy, this.gw, this.gh);
     for (const s of this.tw) { const f = .55 + .45 * Math.sin(t / 1000 * s.v + s.p); this.star(g, s.x + dx, s.y + dy, s.s * (.9 + .2 * f), s.a * f, s.c); }
-    if (!this.meteor && t && Math.random() < .004) this.meteor = { x: Math.random() * this.w, y: Math.random() * this.h * .4, life: 0 };
-    const m = this.meteor;
+    const m = null;
     if (m) {
       m.life += 1; const len = 70, px = m.x + m.life * 9, py = m.y + m.life * 4.5, fade = 1 - m.life / 28;
       const l = g.createLinearGradient(px, py, px - len, py - len / 2);
@@ -79,12 +78,12 @@ class Stars {
   }
   shift(lng, lat) {
     const ex = (this.gw - this.w) / 2, ey = (this.gh - this.h) / 2, clamp = (v, m) => Math.max(-m, Math.min(m, v));
-    this.off.x = clamp(-lng * .25, ex); this.off.y = clamp(lat * .25, ey);
+    
   }
   start() {
     if (this.on) return;
     this.on = true;
-    const loop = t => { if (!this.on) return; if (t - this.last > 33) { this.last = t; this.frame(t); } requestAnimationFrame(loop); };
+    const loop = t => { if (!this.on) return; if (t - this.last > 50) { this.last = t; this.frame(t); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
   stop() { this.on = false; }

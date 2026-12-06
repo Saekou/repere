@@ -23,7 +23,7 @@ const carte = (() => {
     start(dark, onTap, onError, onMove) {
       try {
         isDark = dark;
-        map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: 0, maxZoom: 19, attributionControl: { compact: true } });
+        map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: 0, maxZoom: 19, attributionControl: false });
         map.on('style.load', () => map.setProjection({ type: 'globe' }));
         map.on('move', () => { const c = map.getCenter(); onMove?.(c, map.getZoom()); });
         let loaded = false;
