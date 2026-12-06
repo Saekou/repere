@@ -43,6 +43,13 @@ jobs:
       - run: >
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string
           'Votre position sert à centrer la carte.'" ios/App/App/Info.plist
+      - name: Lien de retour après connexion
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" $P
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" $P
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" $P
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string fr.repere.app" $P
       - run: npx capacitor-assets generate --ios --iconBackgroundColor '#007aff' --splashBackgroundColor '#007aff'
         continue-on-error: true
       - run: >

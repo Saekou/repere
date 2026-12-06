@@ -1,0 +1,102 @@
+// Tout ce qui parle au serveur (Supabase).
+const backend = (() => {
+  const { SUPABASE_URL: url, SUPABASE_KEY: key } = window.CONFIG;
+  const ready = Boolean(url && key && window.supabase);
+  const sb = ready ? window.supabase.createClient(url, key, { auth: { flowType: 'pkce', detectSessionInUrl: false } }) : null;
+  const check = ({ data, error }) => { if (error) throw error; return data; };
+  const native = () => window.Capacitor?.Plugins || {};
+  const REDIRECT = 'fr.repere.app://auth';
+
+  async function me() {
+    if (!ready) return null;
+    const user = (await sb.auth.getSession()).data.session?.user;
+    if (!user) return null;
+    return check(await sb.from('profiles').select().eq('id', user.id).maybeSingle());
+  }
+  async function upload(bucket, userId, blob) {
+    const path = `${userId}/${crypto.randomUUID()}`;
+    check(await sb.storage.from(bucket).upload(path, blob, { contentType: blob.type }));
+    return path;
+  }
+
+  return {
+    ready, me,
+    // Seuls les fournisseurs réellement activés dans Supabase sont proposés.
+    async providers() {
+      if (!ready) return [];
+      try {
+        const { external } = await (await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })).json();
+        return ['apple', 'google', 'twitch'].filter(p => external[p]);
+      } catch { return []; }
+    },
+    async signUp(email, password, handle) {
+      const taken = check(await sb.from('profiles').select('id').eq('handle', handle).maybeSingle());
+      if (taken) throw new Error('handle');
+      return check(await sb.auth.signUp({ email, password, options: { data: { handle }, emailRedirectTo: REDIRECT } })).session;
+    },
+    signIn: async (email, password) => check(await sb.auth.signInWithPassword({ email, password })),
+    async oauth(provider) {
+      const { Browser } = native();
+      const redirectTo = Browser ? REDIRECT : location.href.split('?')[0];
+      const data = check(await sb.auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true } }));
+      if (Browser) await Browser.open({ url: data.url }); else location.assign(data.url);
+    },
+    // Retour du navigateur vers l'application.
+    async finish(link) {
+      const u = new URL(link), code = u.searchParams.get('code');
+      if (!ready || !code) return null;
+      check(await sb.auth.exchangeCodeForSession(code));
+      native().Browser?.close?.()?.catch?.(() => {});
+      return u.host === 'reset' ? 'reset' : 'auth';
+    },
+    reset: async email => check(await sb.auth.resetPasswordForEmail(email, { redirectTo: 'fr.repere.app://reset' })),
+    setPassword: async password => check(await sb.auth.updateUser({ password })),
+    signOut: () => sb.auth.signOut(),
+
+    async saveProfile(profile, avatar) {
+      const row = { name: profile.name, handle: profile.handle, bio: profile.bio };
+      if (avatar) row.avatar_path = await upload('avatars', profile.id, avatar);
+      const { error } = await sb.from('profiles').update(row).eq('id', profile.id);
+      if (error) throw new Error(error.code === '23505' ? 'handle' : error.message);
+      if (avatar && profile.avatar_path) await sb.storage.from('avatars').remove([profile.avatar_path]);
+    },
+    avatarUrl: p => (ready && p.avatar_path ? sb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl : ''),
+    async findProfiles(text) {
+      if (!ready) return [];
+      let q = sb.from('profiles').select().limit(30);
+      const clean = text.replace(/[^\p{L}\p{N}_ .-]/gu, '').trim();
+      q = clean ? q.or(`handle.ilike.%${clean}%,name.ilike.%${clean}%`) : q.order('created_at', { ascending: false });
+      return check(await q);
+    },
+    profilesById: async ids => (ready && ids.length ? check(await sb.from('profiles').select().in('id', ids)) : []),
+    // Les règles de la base ne renvoient que les lieux publics, ou les vôtres.
+    placesOf: async userId => check(await sb.from('places').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
+    async savePlace(place, file, userId) {
+      const { id, ...row } = place;
+      const old = row.media_path;
+      if (file) {
+        row.media_path = await upload('media', userId, file);
+        row.media_type = file.type.startsWith('video') ? 'video' : 'image';
+      }
+      const saved = check(await (id ? sb.from('places').update(row).eq('id', id) : sb.from('places').insert(row)).select().single());
+      if (file && old) await sb.storage.from('media').remove([old]);
+      return saved;
+    },
+    async deletePlace(place) {
+      if (place.media_path) check(await sb.storage.from('media').remove([place.media_path]));
+      check(await sb.from('places').delete().eq('id', place.id));
+    },
+    mediaUrl: async place => (place.media_path ? check(await sb.storage.from('media').createSignedUrl(place.media_path, 3600)).signedUrl : ''),
+    async report(place) {
+      const { error } = await sb.from('reports').insert({ place_id: place.id });
+      if (error && error.code !== '23505') throw error;
+    },
+    async deleteAccount(profile, places) {
+      const media = places.map(p => p.media_path).filter(Boolean);
+      if (media.length) check(await sb.storage.from('media').remove(media));
+      if (profile.avatar_path) check(await sb.storage.from('avatars').remove([profile.avatar_path]));
+      check(await sb.rpc('delete_account'));
+      await sb.auth.signOut({ scope: 'local' });
+    },
+  };
+})();

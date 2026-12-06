@@ -1,28 +1,32 @@
-# Repère : obtenir l'APK (Android) et l'IPA (iPhone)
+# Repère
 
-Un seul code (`src/index.html`) pour les deux, empaqueté avec Capacitor. GitHub compile pour vous.
+Application Android et iPhone (un seul code, dossier `src/`), compilée par GitHub Actions.
 
-## 1. Compiler
-1. Créer un compte gratuit sur github.com, puis un nouveau dépôt.
-2. Y envoyer **le contenu** de ce dossier, y compris `.github/workflows/build.yml`.
-   Ce dossier commence par un point et peut être masqué : si besoin, sur GitHub,
-   « Add file » > « Create new file », nommer `.github/workflows/build.yml` et coller son contenu.
-3. Onglet « Actions » > « Construire Android et iOS » > « Run workflow ».
-4. À la fin, ouvrir l'exécution et télécharger en bas : `Repere-android` (APK) et `Repere-ios` (IPA),
-   puis décompresser.
+## Activer les comptes (une seule fois)
+1. Créer un projet sur https://supabase.com (offre gratuite).
+2. « SQL Editor » : coller tout `supabase/base.sql`, puis « Run ».
+3. « Authentication » > « Sign In / Providers » > « Email » : désactiver « Confirm email »
+   pour que l'inscription soit immédiate (les e-mails inclus sont très limités).
+4. « Authentication » > « URL Configuration » > « Redirect URLs » : ajouter
+   `fr.repere.app://auth` et `fr.repere.app://reset`.
+5. Sur GitHub, ouvrir `src/config.js` (crayon), coller l'URL du projet et la clé **publique**,
+   puis « Commit changes ». La compilation repart toute seule.
 
-## 2. Installer
-- Android : ouvrir `Repere.apk` sur le téléphone et autoriser l'installation depuis cette source.
-- iPhone : l'IPA n'est pas signé. Il faut le signer avec un outil comme Sideloadly ou AltStore
-  et votre identifiant Apple. Avec un compte gratuit, l'application expire après 7 jours
-  (à réinstaller).
+Ne jamais coller la clé secrète (`service_role` / `sb_secret_`).
 
-## Ce que contient cette version
-- Réel : carte et globe (OpenStreetMap), commerces proches, recherche de lieux, position,
-  lieux enregistrés sur le téléphone, thème, langues.
-- Simulé : connexion Apple / Google / Twitch / e-mail, profils des autres.
+## Google et Twitch (facultatif)
+Créer des identifiants chez Google Cloud ou dev.twitch.tv avec l'adresse de retour indiquée par
+Supabase, puis activer le fournisseur dans Supabase. Le bouton apparaît alors dans l'application,
+sans recompiler. Apple demande en plus un compte développeur Apple payant.
 
-## Bon à savoir
-- Internet est nécessaire pour la carte.
-- Chaque compilation de l'APK de test utilise une nouvelle clé : désinstaller l'ancienne version
-  avant la nouvelle (les lieux enregistrés sont alors perdus).
+## Télécharger
+GitHub > « Actions » > dernière exécution > « Artifacts » : `Repere-android` (APK) et `Repere-ios`
+(IPA non signé, à signer avec Sideloadly ou AltStore).
+
+## À savoir
+- Un lieu est privé par défaut. « Public » : visible par toute personne utilisant l'application.
+- Les profils (nom, pseudo, bio, photo) sont visibles par tous.
+- Les signalements arrivent dans la table `reports`.
+- APK de test : désinstaller l'ancienne version avant d'installer la nouvelle.
+- Pas encore : blocage d'utilisateurs, conditions d'utilisation et politique de confidentialité
+  (nécessaires avant une publication sur les boutiques).

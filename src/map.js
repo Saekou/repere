@@ -1,0 +1,81 @@
+// Carte réelle (OpenStreetMap via OpenFreeMap) avec vue globe.
+const carte = (() => {
+  let map = null, markers = [], isDark = false;
+  const style = () => 'https://tiles.openfreemap.org/styles/' + (isDark ? 'dark' : 'liberty');
+
+  function category(kind) {
+    if (/restaurant|fast_food|food_court/.test(kind)) return 'resto';
+    if (/cafe|ice_cream/.test(kind)) return 'cafe';
+    if (/supermarket|convenience|grocery/.test(kind)) return 'market';
+    if (/museum|cinema|theatre|attraction|gallery|sports|fitness|swimming|bowling|zoo|stadium|castle|\bbar\b|pub|nightclub/.test(kind)) return 'activity';
+    if (/park|garden|viewpoint|picnic/.test(kind)) return 'nature';
+    if (/shop|store|bakery|butcher|clothes|books|florist|hairdresser|pharmacy|mall/.test(kind)) return 'shop';
+    return null;
+  }
+  function metres(a, b) {
+    const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r;
+    return Math.round(Math.hypot(x, y) * 6371000);
+  }
+  const photon = async path => (await (await fetch('https://photon.komoot.io/' + path)).json()).features;
+
+  return {
+    metres,
+    start(dark, onTap, onError) {
+      try {
+        isDark = dark;
+        map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: 0, maxZoom: 19, attributionControl: { compact: true } });
+        map.on('style.load', () => map.setProjection({ type: 'globe' }));
+        let loaded = false;
+        map.once('load', () => { loaded = true; });
+        setTimeout(() => { if (!loaded) onError(); }, 10000);
+        map.on('click', e => {
+          const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+          // De loin, un toucher rapproche ; de près, il propose les lieux autour.
+          if (map.getZoom() < 13) map.flyTo({ center: [p.lng, p.lat], zoom: map.getZoom() + 3.5, padding: { bottom: 0 } });
+          else onTap(p);
+        });
+      } catch { map = null; onError(); }
+    },
+    theme(dark) { if (map && dark !== isDark) { isDark = dark; map.setStyle(style()); } },
+    center() { const c = map?.getCenter(); return c ? { lat: c.lat, lng: c.lng } : { lat: 48.85, lng: 2.35 }; },
+    globe: () => map?.flyTo({ zoom: 1, pitch: 0, bearing: 0, padding: { bottom: 0 }, duration: 3000 }),
+    zoom: d => (d > 0 ? map?.zoomIn() : map?.zoomOut()),
+    goTo: (p, zoom = 16) => map?.flyTo({ center: [p.lng, p.lat], zoom, padding: { bottom: 0 } }),
+    // Cadre le point au-dessus du panneau et attend que les commerces soient chargés.
+    async focus(p) {
+      if (!map) return;
+      const settled = new Promise(ok => { map.once('idle', ok); setTimeout(ok, 4000); });
+      map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 16), padding: { bottom: innerHeight * 0.4 }, duration: 700 });
+      await settled;
+    },
+    pois() {
+      if (!map || !map.getSource('openmaptiles')) return [];
+      const seen = new Map();
+      for (const f of map.querySourceFeatures('openmaptiles', { sourceLayer: 'poi' })) {
+        const q = f.properties, c = category(`${q.subclass} ${q.class}`), [lng, lat] = f.geometry.coordinates;
+        if (c && q.name) seen.set(q.name + lat.toFixed(4), { name: q.name, category: c, lat, lng, address: '' });
+      }
+      return [...seen.values()];
+    },
+    async address(p) {
+      try {
+        const q = (await photon(`reverse?lat=${p.lat}&lon=${p.lng}`))[0].properties;
+        return [[q.housenumber, q.street || q.name].filter(Boolean).join(' '), [q.postcode, q.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      } catch { return ''; }
+    },
+    async search(text) {
+      const c = this.center();
+      const found = await photon(`api/?limit=10&lat=${c.lat}&lon=${c.lng}&q=${encodeURIComponent(text)}`);
+      return found.map(f => {
+        const q = f.properties, [lng, lat] = f.geometry.coordinates;
+        return { name: q.name || [q.housenumber, q.street].filter(Boolean).join(' '), category: category(`${q.osm_value} ${q.osm_key}`) || 'other', lat, lng,
+          address: [q.street, q.city, q.country].filter(Boolean).join(', ') };
+      }).filter(p => p.name);
+    },
+    markers(list) {
+      if (!map) return;
+      markers.forEach(m => m.remove());
+      markers = list.map(({ element, lat, lng }) => new maplibregl.Marker({ element }).setLngLat([lng, lat]).addTo(map));
+    },
+  };
+})();
