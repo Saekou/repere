@@ -18,7 +18,7 @@ jobs:
       - run: npm run www
       - run: npx cap add android
       - run: node scripts/android-permissions.mjs
-      - run: npx capacitor-assets generate --android --iconBackgroundColor '#007aff' --splashBackgroundColor '#007aff'
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
         continue-on-error: true
       # Les serveurs de dépendances refusent parfois les demandes (erreur 429) : on réessaie.
       - run: |
@@ -50,7 +50,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" $P
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" $P
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string fr.repere.app" $P
-      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#007aff' --splashBackgroundColor '#007aff'
+      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
         continue-on-error: true
       - run: >
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release

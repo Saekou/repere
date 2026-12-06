@@ -1,4 +1,4 @@
-# Repère
+# Findys (find yourself)
 
 Application Android et iPhone (un seul code, dossier `src/`), compilée par GitHub Actions.
 
