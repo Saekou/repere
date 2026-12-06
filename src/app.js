@@ -4,6 +4,7 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', locate: '<path d="m21 3-7.5 18-2.5-8-8-2.5Z"/>', star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>',
   resto: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 5-3 10h3"/>', cafe: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>', shop: '<path d="M5 8h14l-1 13H6ZM9 10V6a3 3 0 0 1 6 0v4"/>',
   market: '<path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>', activity: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4ZM14 7v10"/>', nature: '<path d="m12 3 6 8h-3l4 6H5l4-6H6ZM12 17v4"/>', other: '<path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
 };
 const COLOR = { resto: '#ff9500', cafe: '#a2845e', shop: '#ffb800', market: '#34aadc', activity: '#af52de', nature: '#34c759', other: '#ff3b30' };
 const PAGES = ['search', 'mine', 'profile', 'settings', 'user', 'edit'];
@@ -13,7 +14,7 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem('repere-' 
 const write = (k, v) => { try { localStorage.setItem('repere-' + k, JSON.stringify(v)); } catch { /* préférence non gardée */ } };
 
 let me = null, places = [], screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
-let lang = read('lang', 'fr'), theme = read('theme', 'auto'), searched = read('searched', []);
+let lang = read('lang', 'fr'), theme = read('theme', 'dark'), searched = read('searched', []);
 
 const t = k => T[k][Object.keys(LANG).indexOf(lang)];
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
@@ -28,12 +29,28 @@ const placeSub = p => [p.rating ? p.rating + '/5' : '', p.address].filter(Boolea
 const placeRows = list => group(...(list.length ? list.map(p => row(p, placeSub(p), () => go('detail', p))) : [empty('empty')]));
 const isDark = () => theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 
-function toast(key, keep) {
-  const d = $('#demo'); d.textContent = t(key); clearTimeout(toast.timer);
-  if (!keep) toast.timer = setTimeout(() => { d.textContent = ''; }, 3500);
+function toast(key, keep, raw) {
+  const d = $('#demo'); d.textContent = raw || t(key); clearTimeout(toast.timer);
+  if (!keep) toast.timer = setTimeout(() => { d.textContent = ''; }, raw ? 7000 : 3500);
 }
-// Exécute une action serveur et signale l'échec.
-async function attempt(action) { try { await action(); return true; } catch (e) { console.error(e); toast('failed'); return false; } }
+// Exécute une action serveur ; en cas d'échec, affiche la raison technique.
+async function attempt(action) {
+  try { await action(); return true; } catch (e) {
+    console.error(e);
+    toast('failed', false, `${t('failed')} : ${e?.message || e?.error_description || e?.code || ''}`.slice(0, 160));
+    return false;
+  }
+}
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+let quietUntil = 0;
+const quiet = () => { quietUntil = Date.now() + 90000; };
+const hue = text => [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function countUp(node, n) {
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / 800); node.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 
 function cascade(items) {
   [...items].slice(0, 12).forEach((e, i) => e.animate?.([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'ease-out', fill: 'backwards' }));
@@ -49,12 +66,18 @@ const heading = (text, sub, to = 'home') => $('#head').replaceChildren(el('div',
   el('button', { className: 'circle', ariaLabel: 'Fermer', onclick: () => go(to) }, icon('close')));
 const back = to => el('button', { className: 'circle', ariaLabel: 'Retour', textContent: '‹', onclick: () => go(to) });
 
-// Image réduite et sans métadonnées avant envoi.
-async function shrink(file, max) {
-  const img = await createImageBitmap(file), k = Math.min(1, max / Math.max(img.width, img.height));
-  const c = el('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((ok, ko) => c.toBlob(b => (b ? ok(b) : ko(new Error('image'))), 'image/jpeg', 0.8));
+// Image réduite (et recadrée en carré si demandé), sans métadonnées, avant envoi.
+async function shrink(file, max, square) {
+  let img, w, h;
+  try { img = await createImageBitmap(file); w = img.width; h = img.height; } catch {
+    img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Image illisible')); i.src = URL.createObjectURL(file); });
+    w = img.naturalWidth; h = img.naturalHeight;
+  }
+  const side = square ? Math.min(w, h) : 0, sx = square ? (w - side) / 2 : 0, sy = square ? (h - side) / 2 : 0, sw = square ? side : w, sh = square ? side : h;
+  const k = Math.min(1, max / Math.max(sw, sh));
+  const c = el('canvas', { width: Math.round(sw * k), height: Math.round(sh * k) });
+  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return new Promise((ok, ko) => c.toBlob(b => (b ? ok(b) : ko(new Error('Image illisible'))), 'image/jpeg', 0.85));
 }
 
 async function refreshAccount() {
@@ -63,9 +86,59 @@ async function refreshAccount() {
 }
 async function enter() {
   await attempt(refreshAccount);
-  if (me) { $('#auth').hidden = true; go('home'); }
+  if (!me) return;
+  await intro(`${t('hello')} ${me.name}`, () => { $('#auth').hidden = true; go('home'); }, 1700);
 }
 async function logout() { await attempt(() => backend.signOut()); me = null; places = []; go('home'); showAuth(); }
+
+// ----- Écran de chargement et révélation de l'application -----
+const S = $('#splash'), irisOK = Boolean(window.CSS && CSS.registerProperty);
+let sparks = null, chain = Promise.resolve();
+function splashShow(msg, instant) {
+  $('#sp-msg').textContent = msg || '';
+  const was = S.classList.contains('on');
+  S.classList.add('on'); S.classList.remove('iris');
+  if (isDark()) { sparks ||= new Stars($('#sp-stars')); sparks.resize(); sparks.start(); }
+  if (instant || was) return Promise.resolve();
+  S.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
+  return wait(280);
+}
+function appIn() {
+  const go = (node, frames, o) => node?.animate?.(frames, { duration: 700, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards', ...o });
+  go($('#map'), [{ transform: 'scale(1.12)', opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 1400 });
+  go($('#stars'), [{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 1400 });
+  go($('#nav'), [{ transform: 'translateY(110%)' }, { transform: 'none' }], { delay: 350, duration: 800 });
+  $('#tools').querySelectorAll('button').forEach((b, i) => go(b, [{ opacity: 0, transform: 'translateX(40px) scale(.7)' }, { opacity: 1, transform: 'none' }], { delay: 500 + i * 90 }));
+  go($('#sheet'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], { delay: 300 });
+}
+async function splashHide() {
+  if (!S.classList.contains('on')) return;
+  appIn();
+  const logo = S.querySelector('.sp-logo');
+  if (irisOK) {
+    S.classList.add('iris');
+    logo.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' });
+    const a = S.animate?.([{ '--r': '-15%' }, { '--r': '112%' }], { duration: 1200, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
+    await (a ? a.finished.catch(() => {}) : wait(0));
+    a?.cancel();
+  } else {
+    await (S.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {}));
+  }
+  S.getAnimations?.().forEach(x => x.cancel());
+  logo.getAnimations?.().forEach(x => x.cancel());
+  S.classList.remove('on', 'iris'); sparks?.stop();
+}
+// Affiche le loader, prépare l'application derrière, puis la révèle (les appels s'enchaînent sans se mélanger).
+function intro(msg, prepare, min = 1400) {
+  chain = chain.then(async () => {
+    const t0 = Date.now();
+    await splashShow(msg);
+    try { await prepare?.(); } catch (e) { console.error(e); }
+    await wait(Math.max(0, min - (Date.now() - t0)));
+    await splashHide();
+  });
+  return chain;
+}
 
 async function showAuth(message) {
   const box = $('#auth');
@@ -73,7 +146,7 @@ async function showAuth(message) {
   const pass = el('input', { className: 'field', type: 'password', placeholder: t('password'), autocomplete: signup ? 'new-password' : 'current-password' });
   const handle = el('input', { className: 'field', placeholder: t('username'), maxLength: 20, autocapitalize: 'none' });
   const info = el('p', { textContent: message ? t(message) : '' });
-  const guest = button('guest', 'link', () => { box.hidden = true; write('guest', true); go('search'); });
+  const guest = button('guest', 'link', () => { write('guest', true); intro('', () => { box.hidden = true; go('search'); }, 1000); });
   const logo = [el('img', { className: 'logo', src: './logo.png', alt: 'Findys', style: 'width:84px;height:84px;border-radius:20px;background:#fff;object-fit:cover' }), el('h1', { textContent: 'Findys' }), el('p', { textContent: 'find yourself', style: 'margin-top:-4px;opacity:.6' }), el('p', { textContent: t('welcome') })];
   box.dir = lang === 'ar' ? 'rtl' : 'ltr';
   box.hidden = false;
@@ -101,7 +174,7 @@ async function showAuth(message) {
     button(signup ? 'login' : 'signup', 'link', () => { signup = !signup; showAuth(); }), ...(signup ? [] : [forgot]), guest);
   const names = { apple: 'Apple', google: 'Google', twitch: 'Twitch' };
   social.replaceChildren(...(await backend.providers()).map(p =>
-    el('button', { className: 'btn social', textContent: `${t('with')} ${names[p]}`, onclick: () => attempt(() => backend.oauth(p)) })));
+    el('button', { className: 'btn social', textContent: `${t('with')} ${names[p]}`, onclick: () => { quiet(); attempt(() => backend.oauth(p)); } })));
 }
 function showNewPassword() {
   const box = $('#auth'), pass = el('input', { className: 'field', type: 'password', placeholder: t('password'), autocomplete: 'new-password' });
@@ -136,6 +209,7 @@ async function results() {
     else if (filter) list = carte.pois().sort((a, b) => carte.metres(carte.center(), a) - carte.metres(carte.center(), b));
     list = list.filter(p => !filter || p.category === filter).slice(0, 30);
     box.replaceChildren(categories(), group(...(list.length ? list.map(p => row(p, p.address || t(p.category), () => { go(me ? 'form' : 'detail', p); })) : [empty('none')])));
+    cascade(box.querySelectorAll('.row'));
     return;
   }
   if (!backend.ready) { box.replaceChildren(empty('notReady')); return; }
@@ -154,64 +228,109 @@ async function results() {
   cascade(box.querySelectorAll('.row'));
 }
 
-const stat = (n, label) => el('div', { className: 'cell' }, el('b', { textContent: n }), el('span', { className: 'sub', textContent: label }));
-const profileHeader = (u, list) => [
-  el('div', { className: 'profile' }, avatar(u, true), el('b', { textContent: u.name }), el('div', { className: 'sub', textContent: '@' + u.handle }), el('p', { textContent: u.bio || '' })),
-  el('div', { className: 'stats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, '★ 4+'), stat(new Set(list.map(p => p.category)).size, t('category'))),
-];
+function hero(u, own) {
+  const cover = el('div', { className: 'cover' });
+  cover.style.setProperty('--h', hue(u.handle));
+  const who = el('div', { className: 'who' }, el('div', { className: 'ring' }, avatar(u, true)), el('h2', { textContent: u.name }), el('div', { className: 'tag', textContent: '@' + u.handle }),
+    ...(u.bio ? [el('p', { className: 'bio', textContent: u.bio })] : []), ...(own ? [button('editProfile', 'btn main', () => go('edit'))] : []));
+  return [cover, who];
+}
+// Chiffres, répartition par catégorie et liste des lieux.
+function showcase(list, own) {
+  const counts = {};
+  list.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
+  const used = Object.keys(COLOR).filter(c => counts[c]);
+  const nums = [[list.length, 'other', 'placesTab'], [list.filter(p => p.rating >= 4).length, 'star', 'top'], [used.length, 'map', 'cats']];
+  const cards = el('div', { className: 'stat3' }, ...nums.map(([n, i, k]) => {
+    const b = el('b', { textContent: '0' }); countUp(b, n);
+    return el('div', { className: 'card' }, el('span', { className: 'chip' }, icon(i)), b, el('span', { className: 'sub', textContent: t(k) }));
+  }));
+  const bar = el('div', { className: 'bar' }, ...used.map((c, i) => { const s = el('i'); s.style.cssText = `flex:${counts[c]};background:${COLOR[c]};animation-delay:${i * 80}ms`; return s; }));
+  const legend = el('div', { className: 'legend' }, ...used.map(c => { const i = el('i'); i.style.background = COLOR[c]; return el('span', {}, i, `${t(c)} ${counts[c]}`); }));
+  return [cards, ...(used.length ? [bar, legend] : []), el('h3', { className: 'sec', textContent: t(own ? 'mine' : 'placesTab') }), el('div', { className: 'pad' }, placeGrid(list))];
+}
+function placeGrid(list) {
+  if (!list.length) return el('div', { className: 'empty pad', textContent: t(me ? 'emptyHint' : 'empty') });
+  return el('div', { className: 'grid' }, ...list.map(p => {
+    const c = el('button', { className: 'pcard', onclick: () => go('detail', p) }, dot(p.category), el('b', { textContent: p.name }),
+      el('span', { className: 'sub', textContent: [t(p.category), p.rating ? '★ ' + p.rating : ''].filter(Boolean).join(' · ') }),
+      ...(me && p.user_id === me.id && !p.is_public ? [el('span', { className: 'lock', title: t('private') }, icon('lock'))] : []));
+    c.style.setProperty('--cg', rgba(COLOR[p.category], .3));
+    return c;
+  }));
+}
+// Un sélecteur de fichier : l'application ne doit pas croire qu'on la quitte.
+const picker = (input, onpick) => { input.className = 'vh'; input.onclick = quiet; input.onchange = e => onpick(e.target.files[0]); return input; };
 
 const VIEWS = {
   home() {},
   search() {
     title(t('search'));
-    const input = el('input', { value: query, placeholder: t(mode === 'profiles' ? 'findProfile' : 'search'), autocapitalize: 'none',
-      oninput: e => { query = e.target.value; clearTimeout(input.timer); input.timer = setTimeout(results, 350); } });
-    const tabs = [['profiles', 'profiles'], ['places', 'placesTab']].map(([k, label]) => el('button', { className: mode === k ? 'on' : '', textContent: t(label), onclick: () => { mode = k; query = ''; filter = null; render(); } }));
-    $('#content').replaceChildren(el('div', { className: 'big' }, icon('search'), input), el('div', { className: 'tabs', style: 'margin-top:12px' }, ...tabs), el('div', { id: 'results' }, empty('loading')));
+    const placeholder = () => t(mode === 'profiles' ? 'findProfile' : 'search');
+    const input = el('input', { value: query, placeholder: placeholder(), autocapitalize: 'none', oninput: e => { query = e.target.value; clearTimeout(input.timer); input.timer = setTimeout(results, 350); } });
+    const side = lang === 'ar' ? -1 : 1, pill = el('i', { className: 'pill' });
+    pill.style.transform = mode === 'places' ? `translateX(${side * 100}%)` : '';
+    const buttons = [['profiles', 'profiles'], ['places', 'placesTab']].map(([k, label]) => el('button', { className: mode === k ? 'on' : '', textContent: t(label), onclick: () => switchTab(k) }));
+    function switchTab(k) {
+      if (k === mode) return;
+      const dir = k === 'places' ? 1 : -1;
+      mode = k; query = ''; filter = null; input.value = ''; input.placeholder = placeholder();
+      pill.style.transform = k === 'places' ? `translateX(${side * 100}%)` : '';
+      buttons.forEach((b, i) => b.classList.toggle('on', i === (k === 'places' ? 1 : 0)));
+      const box = $('#results'), ease = 'cubic-bezier(.22,1,.36,1)';
+      const swap = () => { box.replaceChildren(empty('loading')); results(); box.animate?.([{ opacity: 0, transform: `translateX(${28 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); };
+      const out = box.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-28 * dir}px)` }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      if (out) out.finished.then(() => { out.cancel(); swap(); }).catch(swap); else swap();
+    }
+    $('#content').replaceChildren(el('div', { className: 'big' }, icon('search'), input), el('div', { className: 'tabs', style: 'margin-top:12px' }, pill, ...buttons), el('div', { id: 'results', style: 'margin-top:4px' }, empty('loading')));
     results();
   },
   async user(u) {
     title('@' + u.handle, back('search'));
-    $('#content').replaceChildren(...profileHeader(u, []), empty('loading'));
+    const [cover, who] = hero(u, false);
+    $('#content').replaceChildren(cover, who, el('div', { className: 'empty pad', textContent: t('loading') }));
     let list = [];
     if (!(await attempt(async () => { list = await backend.placesOf(u.id); })) || screen[1] !== u) return;
-    $('#content').replaceChildren(...profileHeader(u, list), placeRows(list));
+    $('#content').replaceChildren(cover, who, ...showcase(list, false));
+    cascade($('#content').children);
   },
-  mine() { title(t('mine')); if (!me) return gate(); $('#content').replaceChildren(placeRows(places)); },
+  mine() {
+    title(t('mine'));
+    if (!me) return gate();
+    $('#content').replaceChildren(placeGrid(places));
+  },
   profile() {
     if (!me) { title(t('profile')); return gate(); }
-    const burger = el('button', { id: 'burger', ariaLabel: 'Menu', onclick: () => { $('#menu').hidden = !$('#menu').hidden; } }, icon('menu'));
-    title(t('profile'), burger);
-    $('#content').replaceChildren(...profileHeader(me, places), el('div', { style: 'margin-bottom:12px' }, button('editProfile', 'btn', () => go('edit'))), placeRows(places));
+    title(t('profile'), el('button', { id: 'burger', ariaLabel: 'Menu', onclick: () => { $('#menu').hidden = !$('#menu').hidden; } }, icon('menu')));
+    $('#content').replaceChildren(...hero(me, true), ...showcase(places, true));
   },
   edit() {
     title(t('editProfile'), back('profile'));
     let picture = null;
-    const preview = el('div', {}, avatar(me, true)), error = el('p', { style: 'color:#ff3b30' });
-    const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
-      const f = e.target.files[0];
-      if (f && await attempt(async () => { picture = await shrink(f, 512); })) preview.replaceChildren(avatar({ ...me, preview: URL.createObjectURL(picture) }, true));
-    } });
+    const holder = el('div', {}, avatar(me, true)), error = el('p', { style: 'color:#ff3b30' });
+    const file = picker(el('input', { type: 'file', accept: 'image/*' }), async f => {
+      if (f && await attempt(async () => { picture = await shrink(f, 512, true); })) holder.replaceChildren(avatar({ ...me, preview: URL.createObjectURL(picture) }, true));
+    });
     const name = el('input', { className: 'field', value: me.name, maxLength: 30 }), handle = el('input', { className: 'field', value: me.handle, maxLength: 20, autocapitalize: 'none' });
     const bio = el('textarea', { className: 'field', rows: 3, maxLength: 150, value: me.bio });
     const save = button('save', 'btn main', async () => {
       const h = handle.value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(h)) { error.textContent = t('taken'); return; }
       if (!name.value.trim()) { name.focus(); return; }
-      save.disabled = true;
+      save.disabled = true; error.textContent = '';
       try {
         await backend.saveProfile({ ...me, name: name.value.trim(), handle: h, bio: bio.value.trim() }, picture);
         await refreshAccount(); go('profile');
-      } catch (e) { error.textContent = t(e.message === 'handle' ? 'taken' : 'failed'); } finally { save.disabled = false; }
+      } catch (e) { console.error(e); error.textContent = e.message === 'handle' ? t('taken') : `${t('failed')} : ${e.message || e.code || ''}`; } finally { save.disabled = false; }
     });
-    $('#content').replaceChildren(preview, el('label', { style: 'display:block;text-align:center;cursor:pointer;font-size:15px;color:var(--blue)' }, t('photo'), file),
-      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), error, save);
+    $('#content').replaceChildren(el('label', { className: 'avedit' }, holder, el('span', { className: 'badge' }, icon('camera')), file),
+      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), error, el('div', { style: 'margin-top:14px' }, save));
   },
   nearby(point) {
     heading(t('nearby'), point.address);
     const list = carte.pois().filter(p => !filter || p.category === filter).map(p => ({ ...p, d: carte.metres(point, p) })).filter(p => p.d <= 500).sort((a, b) => a.d - b.d).slice(0, 25);
     $('#content').replaceChildren(categories(),
-      el('div', { style: 'margin:10px 0' }, button('manual', 'btn main', () => go(me ? 'form' : 'profile', { name: '', category: filter || 'other', lat: point.lat, lng: point.lng, address: point.address }))),
+      el('div', { style: 'margin:10px 0' }, button('manual', 'btn main', () => go(me ? 'form' : 'profile', { name: '', category: null, lat: point.lat, lng: point.lng, address: point.address }))),
       group(...(list.length ? list.map(p => row(p, `${t(p.category)} · ${p.d} m`, () => go(me ? 'form' : 'detail', { ...p, d: undefined, address: point.address }))) : [empty(point.loading ? 'loading' : 'none')])));
   },
   async detail(p) {
@@ -222,41 +341,103 @@ const VIEWS = {
       el('a', { className: 'btn', style: 'margin-top:12px;text-decoration:none', target: '_blank', rel: 'noopener', textContent: t('route'), href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}` }),
       el('div', { style: 'margin-top:8px' }, button(own ? 'edit' : 'add', 'btn main', () => go(me ? 'form' : 'profile', own ? p : { name: p.name, category: p.category, lat: p.lat, lng: p.lng, address: p.address }))),
       ...(me && p.user_id && !own ? [button('report', 'btn red', async () => { if (await attempt(() => backend.report(p))) toast('reported'); })] : []));
+    cascade($('#content').children);
     if (!p.media_path) return;
     let url = '';
     if (await attempt(async () => { url = await backend.mediaUrl(p); })) media.replaceChildren(el(p.media_type === 'video' ? 'video' : 'img', { className: 'media', src: url, controls: true, playsInline: true, alt: p.name }));
   },
+  // Ajout d'un lieu en 4 étapes.
   form(p) {
-    heading(p.name || t('manual'), p.address);
-    let rating = p.rating || 0, chosen = null;
-    const name = el('input', { className: 'field', value: p.name || '', maxLength: 80 }), address = el('input', { className: 'field', value: p.address || '', maxLength: 200 });
-    const note = el('textarea', { className: 'field', rows: 3, maxLength: 1000, value: p.note || '' });
-    const category = el('select', { className: 'field' }, ...Object.keys(COLOR).map(c => el('option', { value: c, textContent: t(c) }))); category.value = p.category;
-    const open = el('input', { type: 'checkbox', checked: Boolean(p.is_public) });
-    const stars = el('div', { className: 'stars' });
-    const draw = () => stars.replaceChildren(...[1, 2, 3, 4, 5].map(n => el('button', { className: n <= rating ? 'f' : '', ariaLabel: n + '/5', onclick: () => { rating = n; draw(); } }, icon('star'))));
-    draw();
-    const picked = el('span', { className: 'field pick', textContent: t('pick') });
-    const file = el('input', { type: 'file', accept: 'image/*,video/*', hidden: true, onchange: e => { chosen = e.target.files[0] || null; picked.textContent = chosen ? chosen.name : t('pick'); } });
-    const save = button('save', 'btn main', async () => {
-      if (!name.value.trim()) { name.focus(); return; }
-      if (chosen && chosen.type.startsWith('video') && chosen.size > 50 * 1024 * 1024) { toast('tooBig'); return; }
-      save.disabled = true;
-      const item = { ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: name.value.trim(), address: address.value.trim(), category: category.value, rating,
-        note: note.value.trim(), is_public: open.checked, media_path: p.media_path || null, media_type: p.media_type || null };
+    heading(p.id ? t('edit') : t('newPlace'), p.name || p.address);
+    const d = { name: p.name || '', address: p.address || '', category: p.category || null, rating: p.rating || 0, note: p.note || '', is_public: Boolean(p.is_public) };
+    let file = null, step = 0, busy = false;
+    const N = 4;
+    const prog = el('div', { className: 'prog' }, ...Array.from({ length: N }, () => el('i')));
+    const area = el('div', { className: 'steps' });
+    const prev = el('button', { className: 'btn ghost', ariaLabel: 'Retour' }, icon('left')), next = el('button', { className: 'btn main' });
+    const sync = () => {
+      next.disabled = busy || (step === 0 && !d.name.trim()) || (step === 1 && !d.category);
+      next.textContent = t(busy ? 'saving' : step === N - 1 ? 'save' : 'next');
+      prev.style.display = step ? '' : 'none';
+      [...prog.children].forEach((b, i) => b.classList.toggle('on', i <= step));
+    };
+    const steps = [
+      () => {
+        const name = el('input', { className: 'field', value: d.name, maxLength: 80, placeholder: t('name'), autocomplete: 'off', oninput: e => { d.name = e.target.value; sync(); } });
+        const address = el('input', { className: 'field', value: d.address, maxLength: 200, placeholder: t('address'), oninput: e => { d.address = e.target.value; } });
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepWhere') }), el('p', { className: 'hint', textContent: t('stepWhereHint') }), name, address);
+      },
+      () => {
+        const tiles = Object.keys(COLOR).map(c => {
+          const b = el('button', { className: 'ctile' + (d.category === c ? ' on' : ''), onclick: () => {
+            d.category = c; tiles.forEach(x => x.classList.toggle('on', x === b)); sync();
+            b.animate?.([{ transform: 'scale(.9)' }, { transform: 'scale(1.06)' }], { duration: 350, easing: 'cubic-bezier(.3,1.7,.5,1)' });
+            setTimeout(() => { if (step === 1) show(2, 1); }, 380);
+          } }, dot(c), t(c));
+          b.style.setProperty('--c', COLOR[c]);
+          return b;
+        });
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepType') }), el('p', { className: 'hint', textContent: t('stepTypeHint') }), el('div', { className: 'catgrid' }, ...tiles));
+      },
+      () => {
+        const label = el('div', { className: 'rate' }), stars = el('div', { className: 'bigstars' });
+        const draw = pop => {
+          stars.replaceChildren(...[1, 2, 3, 4, 5].map(n => el('button', { className: n <= d.rating ? 'f' : '', ariaLabel: n + '/5', onclick: () => { d.rating = d.rating === n ? 0 : n; draw(true); } }, icon('star'))));
+          label.textContent = d.rating ? t('r' + d.rating) : '';
+          if (pop) label.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 250 });
+        };
+        draw();
+        const note = el('textarea', { className: 'field', rows: 2, maxLength: 1000, placeholder: t('note'), value: d.note, oninput: e => { d.note = e.target.value; } });
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepRate') }), el('p', { className: 'hint', textContent: t('stepRateHint') }), stars, label, note);
+      },
+      () => {
+        const drop = el('label', { className: 'drop' });
+        const fill = () => {
+          if (!file) { drop.replaceChildren(icon('camera'), el('span', { textContent: t('mediaPick') }), input); return; }
+          const url = URL.createObjectURL(file);
+          drop.replaceChildren(el(file.type.startsWith('video') ? 'video' : 'img', file.type.startsWith('video') ? { src: url, muted: true, autoplay: true, loop: true, playsInline: true } : { src: url, alt: '' }), input);
+          drop.animate?.([{ transform: 'scale(.94)', opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+        };
+        const input = picker(el('input', { type: 'file', accept: 'image/*,video/*' }), f => {
+          if (!f) return;
+          if (f.type.startsWith('video') && f.size > 50 * 1024 * 1024) { toast('tooBig'); return; }
+          file = f; fill();
+        });
+        fill();
+        const sw = el('input', { type: 'checkbox', className: 'sw', checked: d.is_public, onchange: e => { d.is_public = e.target.checked; } });
+        const danger = p.id ? [button('remove', 'link danger', async () => { if (await attempt(async () => { await backend.deletePlace(p); places = await backend.placesOf(me.id); })) go('mine'); })] : [];
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepMedia') }), el('p', { className: 'hint', textContent: t('stepMediaHint') }), drop,
+          el('label', { className: 'switchrow' }, el('div', {}, el('b', { textContent: t('public') }), el('span', { className: 'sub', textContent: t('publicHint') })), sw), ...danger);
+      },
+    ];
+    function show(n, dir) {
+      const old = area.firstElementChild, fresh = steps[n]();
+      step = n; area.append(fresh); sync();
+      fresh.animate?.([{ opacity: 0, transform: `translateX(${44 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+      if (old) { const out = old.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-44 * dir}px)` }], { duration: 240, fill: 'forwards' }); if (out) out.onfinish = () => old.remove(); else old.remove(); }
+    }
+    wizBack = () => { if (!step || busy) return false; show(step - 1, -1); return true; };
+    prev.onclick = wizBack;
+    next.onclick = async () => {
+      if (step < N - 1) { show(step + 1, 1); return; }
+      if (busy) return;
+      busy = true; sync();
+      const item = { ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: d.name.trim(), address: d.address.trim(), category: d.category, rating: d.rating, note: d.note.trim(),
+        is_public: d.is_public, media_path: p.media_path || null, media_type: p.media_type || null };
       let saved = null;
       await attempt(async () => {
-        const upload = chosen && !chosen.type.startsWith('video') ? await shrink(chosen, 1600) : chosen;
+        const upload = file && !file.type.startsWith('video') ? await shrink(file, 1600) : file;
         saved = await backend.savePlace(item, upload, me.id);
         places = await backend.placesOf(me.id);
       });
-      save.disabled = false;
-      if (saved) { filter = null; go('detail', saved); }
-    });
-    $('#content').replaceChildren(el('label', {}, t('name'), name), el('label', {}, t('address'), address), el('label', {}, t('category'), category), el('label', {}, t('rating')), stars,
-      el('label', {}, t('note'), note), el('label', {}, t('media'), picked, file), el('label', { style: 'display:flex;gap:10px;align-items:center' }, open, t('public')),
-      el('div', { style: 'margin-top:14px' }, save),
-      ...(p.id ? [button('remove', 'btn red', async () => { if (await attempt(async () => { await backend.deletePlace(p); places = await backend.placesOf(me.id); })) go('mine'); })] : []));
+      busy = false; sync();
+      if (!saved) return;
+      area.replaceChildren(el('div', { className: 'done' }, (() => { const s = el('span'); s.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="m19 33 9 9 18-20"/></svg>'; return s.firstChild; })(), t('saved')));
+      next.disabled = true; prev.style.display = 'none';
+      setTimeout(() => { filter = null; go('detail', saved); }, 1200);
+    };
+    $('#content').replaceChildren(prog, area, el('div', { className: 'foot' }, prev, next));
+    show(0, 1);
   },
   settings() {
     title(t('settings'), back('profile'));
@@ -285,13 +466,15 @@ function drawPins() {
 function drawNav() {
   const tab = { home: 'map', settings: 'profile', edit: 'profile', user: 'search' }[screen[0]] || screen[0];
   $('#nav').replaceChildren(...[['map', 'map', 'home'], ['search', 'search', 'search'], ['mine', 'list', 'mine'], ['profile', 'user', 'profile']].map(([key, i, to]) =>
-    el('button', { className: tab === key ? 'on' : '', onclick: () => go(to) }, icon(i), t(key))));
+    el('button', { className: tab === key ? 'on' : '', onclick: () => go(to) }, el('span', { className: 'ic' }, icon(i)), t(key))));
   $('#menu').replaceChildren(group(link('user', t('editProfile'), () => go('edit')), link('gear', t('settings'), () => go('settings')), link('close', t('logout'), logout)));
 }
+const SOFT = ['search', 'mine', 'profile'];
 function transition(name) {
   if (name === 'home') return;
-  const from = { search: 'translateY(60px) scale(.96)', mine: 'translateX(-100%)', profile: 'translateX(100%)', user: 'translateX(100%)', settings: 'translateX(100%)' }[name] || 'translateY(100%)';
-  $('#sheet').animate?.([{ transform: from, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' });
+  const from = SOFT.includes(name) ? { transform: 'translateY(46px) scale(.97)', opacity: 0, filter: 'blur(8px)' }
+    : ['settings', 'user', 'edit'].includes(name) ? { transform: 'translateX(40px)', opacity: 0 } : { transform: 'translateY(100%)' };
+  $('#sheet').animate?.([from, { transform: 'none', opacity: 1, filter: 'blur(0)' }], { duration: 500, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 function render() {
   const [name, data] = screen, sheet = $('#sheet');
@@ -301,17 +484,19 @@ function render() {
   carte.theme(isDark());
   sheet.hidden = name === 'home';
   sheet.classList.toggle('page', PAGES.includes(name));
+  sheet.classList.toggle('hero', (name === 'profile' && Boolean(me)) || name === 'user');
   $('#menu').hidden = true;
   $('#tools').style.display = name === 'home' ? '' : 'none';
   const same = name === shownScreen, top = $('#content').scrollTop;
+  wizBack = null;
   VIEWS[name](data);
   $('#content').scrollTop = same ? top : 0;
   drawNav(); drawPins();
-  if (!same) { shownScreen = name; transition(name); }
+  if (!same) { shownScreen = name; transition(name); if (PAGES.includes(name)) cascade($('#content').children); }
 }
 function go(name, data) {
   screen = [name, data];
-  $('#sheet').classList.toggle('tall', name === 'form');
+  $('#sheet').classList.toggle('wiz', name === 'form');
   if (name === 'home') { filter = null; query = ''; }
   render();
   if ((name === 'detail' || name === 'form') && data) carte.focus(data);
@@ -326,7 +511,7 @@ async function explore(point) {
 }
 
 $('#tools').append(...[['globe', () => carte.globe(), 'Globe'], ['plus', () => carte.zoom(1), 'Zoom +'], ['minus', () => carte.zoom(-1), 'Zoom -'],
-  ['locate', () => (navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => carte.goTo({ lat: p.coords.latitude, lng: p.coords.longitude }), () => toast('nogps'), { enableHighAccuracy: true, timeout: 15000 }) : toast('nogps')), 'Position']]
+  ['locate', () => (quiet(), navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => carte.goTo({ lat: p.coords.latitude, lng: p.coords.longitude }), () => toast('nogps'), { enableHighAccuracy: true, timeout: 15000 }) : toast('nogps')), 'Position']]
   .map(([i, fn, label]) => el('button', { ariaLabel: label, onclick: fn }, icon(i))));
 {
   const grab = $('#grab'), sheet = $('#sheet'); let from = null, dy = 0;
@@ -340,9 +525,10 @@ $('#tools').append(...[['globe', () => carte.globe(), 'Globe'], ['plus', () => c
   };
 }
 
+let wizBack = null;
 const nativeApp = window.Capacitor?.Plugins?.App;
 nativeApp?.addListener('backButton', () => {
-  if (!$('#menu').hidden) $('#menu').hidden = true; else if (screen[0] !== 'home' && $('#auth').hidden) go('home'); else nativeApp.exitApp();
+  if (!$('#menu').hidden) $('#menu').hidden = true; else if (wizBack?.()) return; else if (screen[0] !== 'home' && $('#auth').hidden) go('home'); else nativeApp.exitApp();
 });
 async function returned(url) {
   await attempt(async () => {
@@ -352,11 +538,36 @@ async function returned(url) {
 }
 nativeApp?.addListener('appUrlOpen', ({ url }) => returned(url));
 
-carte.start(isDark(), explore, () => toast('offline', true));
+const sky = new Stars($('#stars'));
+carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
+  const far = zoom < 6, halo = $('#halo');
+  $('#stars').style.visibility = far ? 'visible' : 'hidden';
+  if (far) {
+    sky.shift(c.lng, c.lat); sky.start();
+    // Halo bleu autour de la Terre : sa taille suit celle du globe.
+    const radius = 81.5 * 2 ** zoom / Math.cos(Math.min(Math.abs(c.lat), 80) * Math.PI / 180), size = Math.min(radius * 2.7, 3200);
+    halo.style.width = halo.style.height = `${size}px`; halo.style.opacity = zoom > 4 ? Math.max(0, 6 - zoom) / 2 : 1;
+  } else { sky.stop(); halo.style.opacity = 0; }
+});
+// Quitter l'application puis y revenir : le loader couvre l'écran, les données se rafraîchissent, puis l'application se révèle.
+let away = 0;
+function leave() { if (Date.now() < quietUntil || away) return; away = Date.now(); splashShow('', true); }
+function comeBack() {
+  if (!away) return;
+  away = 0;
+  intro('', () => attempt(refreshAccount).then(render), 1100);
+}
+if (nativeApp) nativeApp.addListener('appStateChange', ({ isActive }) => (isActive ? comeBack() : leave()));
+else document.addEventListener('visibilitychange', () => (document.hidden ? leave() : comeBack()));
+
 render();
 (async () => {
+  const t0 = Date.now();
+  splashShow('', true);
   if (location.search.includes('code=')) await returned(location.href);
   await attempt(refreshAccount);
   render();
   if (!me && !read('guest', false) && $('#auth').hidden) showAuth();
+  await wait(Math.max(0, 1800 - (Date.now() - t0)));
+  chain = chain.then(splashHide);
 })();

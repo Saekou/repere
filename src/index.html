@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,6 +9,8 @@
 </head>
 <body>
 <div id="app">
+  <canvas id="stars"></canvas>
+  <div id="halo"></div>
   <div id="map"></div>
   <div id="demo" role="status"></div>
   <div id="tools"></div>
@@ -17,10 +19,17 @@
   <nav id="nav"></nav>
   <div id="auth" hidden></div>
 </div>
+<div id="splash" class="on">
+  <canvas id="sp-stars"></canvas>
+  <div class="sp-center"><span class="sp-spin"></span><span class="sp-ring"></span><span class="sp-ring r2"></span><img class="sp-logo" src="./logo.png" alt=""></div>
+  <div class="sp-name">Findys</div>
+  <div id="sp-msg"></div>
+</div>
 <script src="./maplibre-gl.js"></script>
 <script src="./supabase.js"></script>
 <script src="./config.js"></script>
 <script src="./i18n.js"></script>
+<script src="./stars.js"></script>
 <script src="./backend.js"></script>
 <script src="./map.js"></script>
 <script src="./app.js"></script>

@@ -20,3 +20,16 @@ const T = {
   tooBig: ['Fichier trop lourd (50 Mo maximum).', 'File too large (50 MB max).', 'Archivo demasiado grande (máx. 50 MB).', 'الملف كبير جدًا (50 ميغابايت).'],
   offline: ['Carte indisponible : vérifiez votre connexion internet.', 'Map unavailable: check your connection.', 'Mapa no disponible: revisa tu conexión.', 'الخريطة غير متاحة: تحقق من الاتصال.'], nogps: ['Position indisponible', 'Location unavailable', 'Ubicación no disponible', 'الموقع غير متاح'],
 };
+const MORE = {
+  hello: ['Bienvenue', 'Welcome', 'Bienvenido', 'مرحبًا'], next: ['Suivant', 'Next', 'Siguiente', 'التالي'], saving: ['Enregistrement…', 'Saving…', 'Guardando…', 'جار الحفظ…'], saved: ['Lieu enregistré', 'Place saved', 'Lugar guardado', 'تم حفظ المكان'],
+  newPlace: ['Nouveau lieu', 'New place', 'Nuevo lugar', 'مكان جديد'], stepWhere: ['Quel est ce lieu ?', 'What is this place?', '¿Qué lugar es?', 'ما هذا المكان؟'], stepWhereHint: ['Son nom et son adresse.', 'Its name and address.', 'Su nombre y dirección.', 'اسمه وعنوانه.'],
+  stepType: ['Quel type de lieu ?', 'What kind of place?', '¿Qué tipo de lugar?', 'ما نوع المكان؟'], stepTypeHint: ['Choisissez une catégorie.', 'Pick a category.', 'Elige una categoría.', 'اختر فئة.'],
+  stepRate: ['Votre avis', 'Your opinion', 'Tu opinión', 'رأيك'], stepRateHint: ['Une note et un petit mot, si vous voulez.', 'A rating and a few words, if you like.', 'Una nota y unas palabras, si quieres.', 'تقييم وكلمة صغيرة إن أردت.'],
+  stepMedia: ['Un souvenir ?', 'A memory?', '¿Un recuerdo?', 'ذكرى؟'], stepMediaHint: ['Ajoutez une photo ou une vidéo (facultatif).', 'Add a photo or video (optional).', 'Añade una foto o vídeo (opcional).', 'أضف صورة أو فيديو (اختياري).'],
+  publicHint: ['Les autres membres pourront le voir.', 'Other members will be able to see it.', 'Otros miembros podrán verlo.', 'سيتمكن الأعضاء الآخرون من رؤيته.'],
+  r1: ['Bof', 'Meh', 'Regular', 'عادي'], r2: ['Moyen', 'Okay', 'Normal', 'متوسط'], r3: ['Bien', 'Good', 'Bien', 'جيد'], r4: ['Très bien', 'Great', 'Muy bien', 'ممتاز'], r5: ['Exceptionnel', 'Outstanding', 'Excepcional', 'استثنائي'],
+  top: ['Favoris', 'Favourites', 'Favoritos', 'المفضلة'], cats: ['Catégories', 'Categories', 'Categorías', 'الفئات'], emptyHint: ['Touchez la carte pour ajouter votre premier lieu.', 'Tap the map to add your first place.', 'Toca el mapa para añadir tu primer lugar.', 'المس الخريطة لإضافة أول مكان.'],
+  mediaPick: ['Choisir une photo ou une vidéo', 'Choose a photo or video', 'Elegir una foto o vídeo', 'اختر صورة أو فيديو'], change: ['Changer', 'Change', 'Cambiar', 'تغيير'], private: ['Privé', 'Private', 'Privado', 'خاص'],
+};
+Object.assign(T, MORE);
+Object.assign(T, { failed: ['Échec', 'Failed', 'Error', 'فشل'] });

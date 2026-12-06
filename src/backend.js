@@ -14,7 +14,8 @@ const backend = (() => {
     return check(await sb.from('profiles').select().eq('id', user.id).maybeSingle());
   }
   async function upload(bucket, userId, blob) {
-    const path = `${userId}/${crypto.randomUUID()}`;
+    const id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const path = `${userId}/${id}`;
     check(await sb.storage.from(bucket).upload(path, blob, { contentType: blob.type }));
     return path;
   }
@@ -56,8 +57,9 @@ const backend = (() => {
     async saveProfile(profile, avatar) {
       const row = { name: profile.name, handle: profile.handle, bio: profile.bio };
       if (avatar) row.avatar_path = await upload('avatars', profile.id, avatar);
-      const { error } = await sb.from('profiles').update(row).eq('id', profile.id);
+      const { data, error } = await sb.from('profiles').update(row).eq('id', profile.id).select('id');
       if (error) throw new Error(error.code === '23505' ? 'handle' : error.message);
+      if (!data?.length) throw new Error('Profil non modifié : session expirée ? Reconnectez-vous.');
       if (avatar && profile.avatar_path) await sb.storage.from('avatars').remove([profile.avatar_path]);
     },
     avatarUrl: p => (ready && p.avatar_path ? sb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl : ''),
@@ -73,6 +75,7 @@ const backend = (() => {
     placesOf: async userId => check(await sb.from('places').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
     async savePlace(place, file, userId) {
       const { id, ...row } = place;
+      row.user_id = userId;
       const old = row.media_path;
       if (file) {
         row.media_path = await upload('media', userId, file);
