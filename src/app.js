@@ -52,6 +52,31 @@ function countUp(node, n) {
   requestAnimationFrame(step);
 }
 
+// Ouvre un résultat de recherche : un pays ou une ville cadre la carte, une adresse affiche les lieux autour.
+function openFound(p, fromFinder) {
+  if (p.kind === 'area') { go('home'); carte.goTo(p, p.zoom); } else if (p.kind === 'address' || fromFinder) explore({ lat: p.lat, lng: p.lng });
+  else go(me ? 'form' : 'detail', p);
+}
+function buildFinder() {
+  const box = $('#finder'), list = el('div', { className: 'flist' });
+  const input = el('input', { placeholder: t('finder'), autocapitalize: 'none', autocomplete: 'off', enterKeyHint: 'search' });
+  const clear = el('button', { className: 'x', ariaLabel: 'Effacer', hidden: true, onclick: () => { input.value = ''; list.replaceChildren(); clear.hidden = true; input.focus(); } }, icon('close'));
+  let timer = 0, n = 0;
+  input.oninput = () => {
+    clear.hidden = !input.value; clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { list.replaceChildren(); return; }
+    timer = setTimeout(async () => {
+      const id = ++n; let found = [];
+      try { found = await carte.search(q, lang); } catch { /* hors ligne */ }
+      if (id !== n) return;
+      list.replaceChildren(...(found.length ? found.slice(0, 6).map(p => el('button', { className: 'frow', onclick: () => { input.value = ''; clear.hidden = true; list.replaceChildren(); input.blur(); openFound(p, true); } },
+        dot(p.category), el('div', {}, el('b', { textContent: p.name }), el('span', { textContent: p.address })))) : [el('div', { className: 'empty', textContent: t('none') })]));
+      cascade(list.children);
+    }, 300);
+  };
+  box.replaceChildren(el('div', { className: 'fbar' }, icon('search'), input, clear), list);
+}
 function cascade(items) {
   [...items].slice(0, 12).forEach((e, i) => e.animate?.([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'ease-out', fill: 'backwards' }));
 }
@@ -185,16 +210,16 @@ async function results() {
   const current = () => id === asked && box.isConnected;
   if (mode === 'places') {
     let list = [];
-    if (q.length > 2) { if (!(await attempt(async () => { list = await carte.search(q); })) || !current()) return; }
+    if (q.length > 2) { if (!(await attempt(async () => { list = await carte.search(q, lang); })) || !current()) return; }
     else if (filter) list = carte.pois().sort((a, b) => carte.metres(carte.center(), a) - carte.metres(carte.center(), b));
     list = list.filter(p => !filter || p.category === filter).slice(0, 30);
-    box.replaceChildren(categories(), ...(list.length ? [group(...list.map(p => row(p, p.address || t(p.category), () => { go(me ? 'form' : 'detail', p); })))] : q ? [empty('none')] : []));
+    box.replaceChildren(categories(), ...(list.length ? [group(...list.map(p => row(p, p.address || t(p.category), () => openFound(p, false))))] : q ? [empty('none')] : []));
     cascade(box.querySelectorAll('.row'));
     return;
   }
   if (!backend.ready) { box.replaceChildren(); return; }
   let list = [], old = [];
-  if (!(await attempt(async () => { list = await backend.findProfiles(q); old = q ? [] : await backend.profilesById(searched); })) || !current()) return;
+  if (!(await attempt(async () => { list = q ? await backend.findProfiles(q) : []; old = q ? [] : await backend.profilesById(searched); })) || !current()) return;
   const out = [];
   old.sort((a, b) => searched.indexOf(a.id) - searched.indexOf(b.id));
   if (old.length) {
@@ -202,7 +227,6 @@ async function results() {
       button('clear', 'link', () => { searched = []; write('searched', searched); results(); })),
     group(...old.map(u => userRow(u, el('button', { className: 'circle', ariaLabel: t('remove'), onclick: () => { searched = searched.filter(x => x !== u.id); write('searched', searched); results(); } }, icon('close'))))));
   }
-  if (!q && list.length) out.push(el('h3', { textContent: t('suggest') }));
   if (list.length) out.push(el('div', { style: q ? 'margin-top:14px' : '' }, group(...list.map(u => userRow(u)))));
   else if (q) out.push(empty('none'));
   box.replaceChildren(...out);
@@ -456,6 +480,8 @@ function render() {
   document.documentElement.lang = lang;
   for (const id of ['#sheet', '#nav', '#menu']) $(id).dir = lang === 'ar' ? 'rtl' : 'ltr';
   carte.theme(isDark());
+  $('#finder input').placeholder = t('finder');
+  $('#finder').style.display = PAGES.includes(name) ? 'none' : '';
   sheet.hidden = name === 'home';
   sheet.classList.toggle('page', PAGES.includes(name));
   $('#menu').hidden = true;
@@ -512,6 +538,7 @@ async function returned(url) {
 nativeApp?.addListener('appUrlOpen', ({ url }) => returned(url));
 
 const sky = new Stars($('#stars'));
+buildFinder();
 carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
   const far = zoom < 6;
   $('#stars').style.visibility = far ? 'visible' : 'hidden';

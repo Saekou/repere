@@ -33,3 +33,4 @@ const MORE = {
 };
 Object.assign(T, MORE);
 Object.assign(T, { failed: ['Échec', 'Failed', 'Error', 'فشل'] });
+Object.assign(T, { finder: ['Pays, ville ou adresse', 'Country, city or address', 'País, ciudad o dirección', 'دولة، مدينة أو عنوان'] });

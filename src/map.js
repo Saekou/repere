@@ -16,6 +16,7 @@ const carte = (() => {
     const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r;
     return Math.round(Math.hypot(x, y) * 6371000);
   }
+  const AREA = { country: 4.5, state: 6.5, county: 8.5, city: 11, district: 13, locality: 13 };
   const photon = async path => (await (await fetch('https://photon.komoot.io/' + path)).json()).features;
 
   return {
@@ -64,13 +65,14 @@ const carte = (() => {
         return [[q.housenumber, q.street || q.name].filter(Boolean).join(' '), [q.postcode, q.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       } catch { return ''; }
     },
-    async search(text) {
+    async search(text, lang = 'fr') {
       const c = this.center();
-      const found = await photon(`api/?limit=10&lat=${c.lat}&lon=${c.lng}&q=${encodeURIComponent(text)}`);
+      const found = await photon(`api/?limit=10&lat=${c.lat}&lon=${c.lng}&lang=${lang === 'fr' ? 'fr' : 'en'}&q=${encodeURIComponent(text)}`);
       return found.map(f => {
-        const q = f.properties, [lng, lat] = f.geometry.coordinates;
-        return { name: q.name || [q.housenumber, q.street].filter(Boolean).join(' '), category: category(`${q.osm_value} ${q.osm_key}`) || 'other', lat, lng,
-          address: [q.street, q.city, q.country].filter(Boolean).join(', ') };
+        const q = f.properties, [lng, lat] = f.geometry.coordinates, name = q.name || [q.housenumber, q.street].filter(Boolean).join(' ');
+        const zoom = AREA[q.type], area = zoom !== undefined, address = !area && (q.type === 'street' || ['place', 'highway', 'building'].includes(q.osm_key));
+        return { name, category: category(`${q.osm_value} ${q.osm_key}`) || 'other', lat, lng, kind: area ? 'area' : address ? 'address' : 'poi', zoom: zoom || 17,
+          address: (area ? [q.state, q.country] : [q.street, q.city, q.country]).filter(x => x && x !== name).join(', ') };
       }).filter(p => p.name);
     },
     markers(list) {
