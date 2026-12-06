@@ -74,7 +74,7 @@ async function showAuth(message) {
   const handle = el('input', { className: 'field', placeholder: t('username'), maxLength: 20, autocapitalize: 'none' });
   const info = el('p', { textContent: message ? t(message) : '' });
   const guest = button('guest', 'link', () => { box.hidden = true; write('guest', true); go('search'); });
-  const logo = [el('div', { className: 'logo' }, icon('other')), el('h1', { textContent: 'Repère' }), el('p', { textContent: t('welcome') })];
+  const logo = [el('img', { className: 'logo', src: './logo.png', alt: 'Findys', style: 'width:84px;height:84px;border-radius:20px;background:#fff;object-fit:cover' }), el('h1', { textContent: 'Findys' }), el('p', { textContent: 'find yourself', style: 'margin-top:-4px;opacity:.6' }), el('p', { textContent: t('welcome') })];
   box.dir = lang === 'ar' ? 'rtl' : 'ltr';
   box.hidden = false;
   if (!backend.ready) return box.replaceChildren(...logo, el('p', { textContent: t('notReady') }), guest);
