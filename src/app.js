@@ -82,7 +82,12 @@ function buildFinder() {
       [...list.children].forEach((r, k) => r.animate?.([{ opacity: 0, transform: 'translateY(-12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 55, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' }));
     }, 300);
   };
-  box.replaceChildren(el('div', { className: 'fbar' }, icon('search'), input, clear), list);
+  const bubbles = Array.from({ length: 8 }, (_, k) => {
+    const b = el('span', { className: 'bub' }), s = 8 + (k * 7) % 26;
+    b.style.cssText = `--s:${s}px;left:${6 + k * 12}%;animation-duration:${9 + (k * 3) % 7}s;animation-delay:${-k * 1.7}s`;
+    return b;
+  });
+  box.replaceChildren(...bubbles, el('div', { className: 'fbar' }, icon('search'), input, clear), list);
 }
 function cascade(items) {
   [...items].slice(0, 12).forEach((e, i) => e.animate?.([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'ease-out', fill: 'backwards' }));
@@ -211,7 +216,7 @@ function gate() {
 }
 
 function categories() {
-  return el('div', { className: 'cats' }, ...Object.keys(COLOR).map(c => el('button', { className: 'cat' + (filter && filter !== c ? ' off' : ''), onclick: () => { filter = filter === c ? null : c; render(); } }, dot(c), t(c))));
+  return el('div', { className: 's-grid' }, ...Object.keys(COLOR).map(c => el('button', { className: 's-cat' + (filter === c ? ' on' : filter ? ' off' : ''), onclick: () => { filter = filter === c ? null : c; render(); } }, dot(c), t(c))));
 }
 const userRow = (u, end) => el('div', { className: 'row' }, el('button', { style: 'display:flex;gap:12px;align-items:center;flex:1;text-align:start;min-width:0', onclick: () => openUser(u) },
   avatar(u), el('span', {}, el('div', { textContent: u.name }), el('div', { className: 'sub', textContent: '@' + u.handle }))), ...(end ? [end] : []));
@@ -239,11 +244,11 @@ async function results() {
   const out = [];
   old.sort((a, b) => searched.indexOf(a.id) - searched.indexOf(b.id));
   if (old.length) {
-    out.push(el('div', { style: 'display:flex;justify-content:space-between;align-items:end' }, el('h3', { textContent: t('history') }),
+    out.push(el('div', { className: 's-head' }, el('h4', { textContent: t('history') }),
       button('clear', 'link', () => { searched = []; write('searched', searched); results(); })),
     group(...old.map(u => userRow(u, el('button', { className: 'circle', ariaLabel: t('remove'), onclick: () => { searched = searched.filter(x => x !== u.id); write('searched', searched); results(); } }, icon('close'))))));
   }
-  if (list.length) out.push(el('div', { style: q ? 'margin-top:14px' : '' }, group(...list.map(u => userRow(u)))));
+  if (list.length) out.push(group(...list.map(u => userRow(u))));
   else if (q) out.push(empty('none'));
   box.replaceChildren(...out);
   cascade(box.querySelectorAll('.row'));
@@ -254,9 +259,9 @@ function placesBlock(list, own) {
   const used = Object.keys(COLOR).filter(c => list.some(p => p.category === c));
   let pick = null;
   const holder = el('div');
-  const chips = el('div', { className: 'cats chips' });
+  const chips = el('div', { className: 's-grid' });
   const draw = () => {
-    chips.replaceChildren(...used.map(c => el('button', { className: 'cat' + (pick && pick !== c ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
+    chips.replaceChildren(...used.map(c => el('button', { className: 's-cat' + (pick === c ? ' on' : pick ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
     const shown = list.filter(p => !pick || p.category === pick);
     holder.replaceChildren(shown.length ? group(...shown.map(p => {
       const lock = me && p.user_id === me.id && !p.is_public ? ' · ' + t('private') : '';
@@ -283,22 +288,23 @@ const VIEWS = {
   search() {
     title(t('search'));
     const placeholder = () => t(mode === 'profiles' ? 'findProfile' : 'search');
-    const input = el('input', { value: query, placeholder: placeholder(), autocapitalize: 'none', oninput: e => { query = e.target.value; clearTimeout(input.timer); input.timer = setTimeout(results, 350); } });
-    const side = lang === 'ar' ? -1 : 1, pill = el('i', { className: 'pill' });
-    pill.style.transform = mode === 'places' ? `translateX(${side * 100}%)` : '';
+    const clear = el('button', { className: 'x', ariaLabel: t('clear'), hidden: !query, onclick: () => { input.value = ''; query = ''; clear.hidden = true; results(); input.focus(); } }, icon('close'));
+    const input = el('input', { value: query, placeholder: placeholder(), autocapitalize: 'none', enterKeyHint: 'search', oninput: e => { query = e.target.value; clear.hidden = !query; clearTimeout(input.timer); input.timer = setTimeout(results, 350); } });
+    const side = lang === 'ar' ? -1 : 1, thumb = el('i', { className: 's-thumb' });
+    thumb.style.transform = mode === 'places' ? `translateX(${side * 100}%)` : '';
     const buttons = [['profiles', 'profiles'], ['places', 'placesTab']].map(([k, label]) => el('button', { className: mode === k ? 'on' : '', textContent: t(label), onclick: () => switchTab(k) }));
     function switchTab(k) {
       if (k === mode) return;
       const dir = k === 'places' ? 1 : -1;
-      mode = k; query = ''; filter = null; input.value = ''; input.placeholder = placeholder();
-      pill.style.transform = k === 'places' ? `translateX(${side * 100}%)` : '';
+      mode = k; query = ''; filter = null; input.value = ''; clear.hidden = true; input.placeholder = placeholder();
+      thumb.style.transform = k === 'places' ? `translateX(${side * 100}%)` : '';
       buttons.forEach((b, i) => b.classList.toggle('on', i === (k === 'places' ? 1 : 0)));
       const box = $('#results'), ease = 'cubic-bezier(.22,1,.36,1)';
-      const swap = () => { box.replaceChildren(); results(); box.animate?.([{ opacity: 0, transform: `translateX(${28 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); };
-      const out = box.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-28 * dir}px)` }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      const swap = () => { box.replaceChildren(); results(); box.animate?.([{ opacity: 0, transform: `translateX(${24 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); };
+      const out = box.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-24 * dir}px)` }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
       if (out) out.finished.then(() => { out.cancel(); swap(); }).catch(swap); else swap();
     }
-    $('#content').replaceChildren(el('div', { className: 'big' }, icon('search'), input), el('div', { className: 'tabs', style: 'margin-top:12px' }, pill, ...buttons), el('div', { id: 'results', style: 'margin-top:4px' }));
+    $('#content').replaceChildren(el('div', { className: 's-wrap' }, el('label', { className: 's-field' }, icon('search'), input, clear), el('div', { className: 's-seg' }, thumb, ...buttons), el('div', { id: 'results', className: 's-results' })));
     results();
   },
   async user(u) {
@@ -333,19 +339,19 @@ const VIEWS = {
     });
     const name = el('input', { className: 'field', value: me.name, maxLength: 30 }), handle = el('input', { className: 'field', value: me.handle, maxLength: 20, autocapitalize: 'none' });
     const bio = el('textarea', { className: 'field', rows: 3, maxLength: 150, value: me.bio });
-    const hasPrivacy = 'is_private' in me, lockSwitch = el('input', { type: 'checkbox', className: 'sw', checked: Boolean(me.is_private) });
+    const lockSwitch = el('input', { type: 'checkbox', className: 'sw', checked: Boolean(me.is_private) });
     const save = button('save', 'btn main', async () => {
       const h = handle.value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(h)) { error.textContent = t('taken'); return; }
       if (!name.value.trim()) { name.focus(); return; }
       save.disabled = true; error.textContent = '';
       try {
-        await backend.saveProfile({ ...me, name: name.value.trim(), handle: h, bio: bio.value.trim(), ...(hasPrivacy ? { is_private: lockSwitch.checked } : {}) }, picture);
+        await backend.saveProfile({ ...me, name: name.value.trim(), handle: h, bio: bio.value.trim(), ...(lockSwitch.checked !== Boolean(me.is_private) ? { is_private: lockSwitch.checked } : {}) }, picture);
         await refreshAccount(); go('profile');
       } catch (e) { console.error(e); error.textContent = e.message === 'handle' ? t('taken') : `${t('failed')} : ${e.message || e.code || ''}`; } finally { save.disabled = false; }
     });
     $('#content').replaceChildren(el('label', { className: 'avedit' }, holder, el('span', { className: 'badge' }, icon('camera')), file),
-      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), ...(hasPrivacy ? [el('label', { className: 'switchrow' }, el('div', {}, el('b', { textContent: t('privSwitch') }), el('span', { className: 'sub', textContent: t('privSwitchHint') })), lockSwitch)] : []), error, el('div', { style: 'margin-top:14px' }, save));
+      el('label', {}, t('name'), name), el('label', {}, t('username'), handle), el('label', {}, t('bio'), bio), error, el('div', { style: 'margin-top:14px' }, save));
   },
   nearby(point) {
     heading(t('nearby'), point.address);
@@ -468,7 +474,12 @@ const VIEWS = {
       if (!armed) { armed = true; remove.textContent = t('confirm'); return; }
       if (await attempt(() => backend.deleteAccount(me, places))) { me = null; places = []; go('home'); showAuth(); }
     });
-    $('#content').replaceChildren(el('h3', { textContent: t('theme') }), group(...['auto', 'light', 'dark'].map(k => option(t(k), theme === k, () => { theme = k; write('theme', k); render(); }))),
+    const lockSwitch = el('input', { type: 'checkbox', className: 'sw', checked: Boolean(me?.is_private), onchange: async e => {
+      const wanted = e.target.checked;
+      if (await attempt(async () => { await backend.saveProfile({ ...me, is_private: wanted }); await refreshAccount(); })) toast('done'); else e.target.checked = !wanted;
+    } });
+    const privacy = me ? [el('h3', { textContent: t('privSwitch') }), group(el('label', { className: 'row' }, el('div', {}, el('div', { textContent: t('privSwitch') }), el('div', { className: 'sub', textContent: t('privSwitchHint') })), lockSwitch))] : [];
+    $('#content').replaceChildren(...privacy, el('h3', { textContent: t('theme') }), group(...['auto', 'light', 'dark'].map(k => option(t(k), theme === k, () => { theme = k; write('theme', k); render(); }))),
       el('h3', { textContent: t('language') }), group(...Object.entries(LANG).map(([k, v]) => option(v, lang === k, () => { lang = k; write('lang', k); render(); }))),
       ...(me ? [remove] : []), el('p', { className: 'credit', textContent: 'Cartes © OpenStreetMap, OpenFreeMap, OpenMapTiles' }));
   },
@@ -507,7 +518,7 @@ function render() {
   document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
   document.documentElement.lang = lang;
   for (const id of ['#sheet', '#nav', '#menu']) $(id).dir = lang === 'ar' ? 'rtl' : 'ltr';
-  carte.theme(isDark());
+  carte.theme(isDark()); sky.setTheme(isDark());
   $('#finder input').placeholder = t('finder');
   $('#finder').style.display = PAGES.includes(name) ? 'none' : '';
   sheet.hidden = name === 'home';

@@ -59,7 +59,7 @@ const backend = (() => {
       if (typeof profile.is_private === 'boolean') row.is_private = profile.is_private;
       if (avatar) row.avatar_path = await upload('avatars', profile.id, avatar);
       const { data, error } = await sb.from('profiles').update(row).eq('id', profile.id).select('id');
-      if (error) throw new Error(error.code === '23505' ? 'handle' : error.message);
+      if (error) throw new Error(/is_private/.test(error.message || '') ? 'Profils privés pas encore activés : exécutez supabase/mise-a-jour-1.sql dans Supabase (SQL Editor).' : error.code === '23505' ? 'handle' : error.message);
       if (!data?.length) throw new Error('Profil non modifié : session expirée ? Reconnectez-vous.');
       if (avatar && profile.avatar_path) await sb.storage.from('avatars').remove([profile.avatar_path]);
     },

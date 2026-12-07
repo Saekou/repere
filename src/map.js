@@ -1,6 +1,8 @@
 // Carte réelle (OpenStreetMap via OpenFreeMap) avec vue globe.
 const carte = (() => {
   let map = null, markers = [], isDark = false;
+  // On ne peut pas dézoomer plus que « la planète entière » : elle occupe presque toute la largeur.
+  const minZ = () => Math.max(.6, Math.log2(.46 * Math.min(innerWidth, 440) / 81.5));
   const style = () => 'https://tiles.openfreemap.org/styles/' + (isDark ? 'dark' : 'liberty');
 
   function category(kind) {
@@ -24,8 +26,9 @@ const carte = (() => {
     start(dark, onTap, onError, onMove) {
       try {
         isDark = dark;
-        map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: 0, maxZoom: 19, attributionControl: false });
+        map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: minZ(), maxZoom: 19, attributionControl: false });
         map.on('style.load', () => map.setProjection({ type: 'globe' }));
+        addEventListener('resize', () => map?.setMinZoom(minZ()));
         map.on('move', () => { const c = map.getCenter(); onMove?.(c, map.getZoom()); });
         let loaded = false;
         map.once('load', () => { loaded = true; });
@@ -40,7 +43,7 @@ const carte = (() => {
     },
     theme(dark) { if (map && dark !== isDark) { isDark = dark; map.setStyle(style()); } },
     center() { const c = map?.getCenter(); return c ? { lat: c.lat, lng: c.lng } : { lat: 48.85, lng: 2.35 }; },
-    globe: () => map?.flyTo({ zoom: 1, pitch: 0, bearing: 0, padding: { bottom: 0 }, duration: 3000 }),
+    globe: () => map?.flyTo({ zoom: minZ() + .05, pitch: 0, bearing: 0, padding: { bottom: 0 }, duration: 3000 }),
     zoom: d => (d > 0 ? map?.zoomIn() : map?.zoomOut()),
     fit(list) {
       if (!map || !list.length) return;

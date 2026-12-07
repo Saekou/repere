@@ -39,3 +39,4 @@ Object.assign(T, {
   privSwitch: ['Profil privé', 'Private profile', 'Perfil privado', 'ملف خاص'], privSwitchHint: ['Personne d’autre ne voit vos lieux, même publics.', 'Nobody else sees your places, even public ones.', 'Nadie más ve tus lugares, ni los públicos.', 'لا أحد يرى أماكنك حتى العامة.'],
   seeMap: ['Voir sa carte', 'See their map', 'Ver su mapa', 'عرض خريطته'], mapOf: ['Carte de', 'Map of', 'Mapa de', 'خريطة'], noPublic: ['Aucun lieu public pour le moment.', 'No public places yet.', 'Aún no hay lugares públicos.', 'لا أماكن عامة بعد.'],
 });
+Object.assign(T, { done: ['Enregistré', 'Saved', 'Guardado', 'تم الحفظ'] });
