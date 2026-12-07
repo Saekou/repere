@@ -285,3 +285,26 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
 .s-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .s-cat{display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 2px 9px;border-radius:14px;background:var(--cell);font-size:12px;font-weight:500;border:1px solid transparent;transition:transform .3s cubic-bezier(.3,1.6,.5,1),opacity .25s,border-color .25s}
 .s-cat .dot{width:36px;height:36px}.s-cat.on{border-color:var(--blue);transform:scale(1.04)}.s-cat.off{opacity:.5}
+
+/* Mode hors connexion */
+#offbar{position:absolute;top:calc(8px + var(--top));left:50%;z-index:9;transform:translate(-50%,-160%);opacity:0;pointer-events:none;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--text,#fff);background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 24px #0005;transition:transform .55s cubic-bezier(.3,1.5,.5,1),opacity .3s}
+html[data-theme=light] #offbar{background:rgba(255,255,255,.75);color:#111;border-color:rgba(0,0,0,.08)}
+#app.offline #offbar{transform:translate(-50%,0);opacity:1}
+#app.offline #finder{top:calc(56px + var(--top))}
+#app.offline #viewing{top:calc(118px + var(--top))}
+#app.offline #demo{top:calc(176px + var(--top))}
+#finder,#viewing,#demo{transition:top .45s cubic-bezier(.22,1,.36,1)}
+/* Étiquettes */
+.tgrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tg{border:1px solid var(--line,rgba(128,128,128,.3));background:transparent;color:inherit;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;transition:background .25s,transform .25s cubic-bezier(.3,1.7,.5,1)}
+.tg:active{transform:scale(.93)}
+.tg.on{background:rgba(255,255,255,.9);color:#111;border-color:transparent}
+html[data-theme=light] .tg.on{background:#111;color:#fff}
+span.tg{padding:5px 11px}
+.tgin{display:flex;gap:8px;align-items:center}.tgin .field{flex:1;margin:0}.tgplus{width:48px;height:48px;flex:none;padding:0;display:grid;place-items:center;border-radius:14px}
+/* Envies */
+.marker.wish{background:#fff;color:var(--c);border:3px solid var(--c)}
+.marker.wish .i{fill:var(--c)}
+.wishbtn{display:flex;align-items:center;justify-content:center;gap:8px}
+.wishbtn .i{width:18px;height:18px}
+.wishbtn.on .i{fill:#ff3b6b;stroke:#ff3b6b}

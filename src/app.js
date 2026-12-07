@@ -4,7 +4,7 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', locate: '<path d="m21 3-7.5 18-2.5-8-8-2.5Z"/>', star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>',
   resto: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 5-3 10h3"/>', cafe: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>', shop: '<path d="M5 8h14l-1 13H6ZM9 10V6a3 3 0 0 1 6 0v4"/>',
   market: '<path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>', activity: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4ZM14 7v10"/>', nature: '<path d="m12 3 6 8h-3l4 6H5l4-6H6ZM12 17v4"/>', other: '<path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
+  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>', check: '<path d="m5 12 5 5 9-10"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
 };
 const COLOR = { resto: '#ff9500', cafe: '#a2845e', shop: '#ffb800', market: '#34aadc', activity: '#af52de', nature: '#34c759', other: '#ff3b30' };
 const PAGES = ['search', 'mine', 'profile', 'settings', 'user', 'edit'];
@@ -13,7 +13,7 @@ const $ = s => document.querySelector(s);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('repere-' + k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem('repere-' + k, JSON.stringify(v)); } catch { /* préférence non gardée */ } };
 
-let viewing = null, me = null, places = [], screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
+let viewing = null, me = null, places = [], wishes = [], tab = 'places', tagPick = null, screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
 let lang = read('lang', 'fr'), theme = read('theme', 'dark'), searched = read('searched', []);
 
 const t = k => T[k][Object.keys(LANG).indexOf(lang)];
@@ -37,6 +37,7 @@ function toast(key, keep, raw) {
 async function attempt(action) {
   try { await action(); return true; } catch (e) {
     console.error(e);
+    if (!navigator.onLine) { toast('needOnline'); return false; }
     toast('failed', false, `${t('failed')} : ${e?.message || e?.error_description || e?.code || ''}`.slice(0, 160));
     return false;
   }
@@ -55,7 +56,7 @@ function countUp(node, n) {
 // Ouvre un résultat de recherche : un pays ou une ville cadre la carte, une adresse affiche les lieux autour.
 function openFound(p, fromFinder) {
   if (p.kind === 'area') { go('home'); carte.goTo(p, p.zoom); } else if (p.kind === 'address' || fromFinder) explore({ lat: p.lat, lng: p.lng });
-  else go(me ? 'form' : 'detail', p);
+  else go('detail', p);
 }
 function buildFinder() {
   const box = $('#finder'), list = el('div', { className: 'flist' });
@@ -118,15 +119,40 @@ async function shrink(file, max, square) {
 }
 
 async function refreshAccount() {
-  me = await backend.me();
-  places = me ? await backend.placesOf(me.id) : [];
+  try {
+    me = await backend.me();
+    places = me ? await backend.placesOf(me.id) : [];
+    wishes = [];
+    if (me) { try { wishes = await backend.wishesOf(me.id); } catch (e) { console.warn(e); wishes = read('cache', {}).wishes || []; } }
+  } catch (e) {
+    const c = read('cache', null);
+    if (navigator.onLine || !c?.me) throw e;
+    ({ me, places, wishes } = { me: c.me, places: c.places || [], wishes: c.wishes || [] });
+  }
 }
+// Copie locale : l'app reste utilisable sans réseau, et le widget Android est mis à jour.
+let lastSnap = '';
+setInterval(() => {
+  const snap = JSON.stringify(me ? { me, places, wishes } : null);
+  if (snap === lastSnap) return;
+  lastSnap = snap;
+  try { if (me) localStorage.setItem('repere-cache', snap); else localStorage.removeItem('repere-cache'); } catch { /* plein */ }
+  try {
+    window.Capacitor?.Plugins?.Widget?.refresh({ json: JSON.stringify(me ? { name: me.name, places: places.length, wishes: wishes.length, next: wishes.slice(0, 3).map(w => w.name) } : {}) });
+  } catch { /* pas de widget */ }
+}, 2500);
+function netState() {
+  $('#app').classList.toggle('offline', !navigator.onLine);
+  $('#offbar').textContent = t('offlineBar');
+}
+addEventListener('online', () => { netState(); if (me) refreshAccount().then(render).catch(() => {}); });
+addEventListener('offline', netState);
 async function enter() {
   await attempt(refreshAccount);
   if (!me) return;
   await intro('', () => { $('#auth').hidden = true; go('home'); }, 2100);
 }
-async function logout() { await attempt(() => backend.signOut()); me = null; places = []; viewing = null; go('home'); showAuth(); }
+async function logout() { await attempt(() => backend.signOut()); me = null; places = []; wishes = []; try { localStorage.removeItem('repere-cache'); } catch { /* rien */ } viewing = null; go('home'); showAuth(); }
 
 // ----- Écran de chargement : animation 2D du logo ; la carte apparaît à travers l'étoile qui grandit -----
 const S = $('#splash');
@@ -254,22 +280,27 @@ async function results() {
   cascade(box.querySelectorAll('.row'));
 }
 
+function wishList() {
+  return [wishes.length ? group(...wishes.map(w => row(w, [t(w.category), w.address].filter(Boolean).join(' · '), () => go('detail', { ...w, wish: true })))) : empty('noWishes')];
+}
 // Profil : photo + chiffres, nom, bio, puis lieux filtrables.
 function placesBlock(list, own) {
   const used = Object.keys(COLOR).filter(c => list.some(p => p.category === c));
-  let pick = null;
+  let pick = null, tg = null;
+  const alltags = [...new Set(list.flatMap(p => p.tags || []))].slice(0, 30);
   const holder = el('div');
-  const chips = el('div', { className: 's-grid' });
+  const chips = el('div', { className: 's-grid' }), tagRow = el('div', { className: 'tgrow' });
   const draw = () => {
+    tagRow.replaceChildren(...alltags.map(x => el('button', { className: 'tg' + (tg === x ? ' on' : ''), textContent: '#' + x, onclick: () => { tg = tg === x ? null : x; draw(); } })));
     chips.replaceChildren(...used.map(c => el('button', { className: 's-cat' + (pick === c ? ' on' : pick ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
-    const shown = list.filter(p => !pick || p.category === pick);
+    const shown = list.filter(p => (!pick || p.category === pick) && (!tg || (p.tags || []).includes(tg)));
     holder.replaceChildren(shown.length ? group(...shown.map(p => {
       const lock = me && p.user_id === me.id && !p.is_public ? ' · ' + t('private') : '';
       return row(p, [t(p.category), p.rating ? '★ ' + p.rating : ''].filter(Boolean).join(' · ') + lock, () => go('detail', p));
     })) : el('div', { className: 'empty', textContent: own ? t('emptyHint') : '' }));
   };
   draw();
-  return [...(used.length > 1 ? [chips] : []), holder];
+  return [...(used.length > 1 ? [chips] : []), ...(alltags.length ? [tagRow] : []), holder];
 }
 function profileCard(u, list, own, noStats) {
   const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
@@ -323,7 +354,19 @@ const VIEWS = {
   mine() {
     title(t('mine'));
     if (!me) return gate();
-    $('#content').replaceChildren(...placesBlock(places, true));
+    const side = lang === 'ar' ? -1 : 1, thumb = el('i', { className: 's-thumb' });
+    thumb.style.transform = tab === 'wishes' ? `translateX(${side * 100}%)` : '';
+    const body = el('div');
+    const fill = () => { body.replaceChildren(...(tab === 'wishes' ? wishList() : placesBlock(places, true))); cascade(body.querySelectorAll('.row')); };
+    const bs = [['places', t('mine')], ['wishes', t('wishTab')]].map(([k, label]) => el('button', { className: tab === k ? 'on' : '', textContent: label, onclick: () => {
+      if (k === tab) return; tab = k;
+      thumb.style.transform = k === 'wishes' ? `translateX(${side * 100}%)` : '';
+      bs.forEach((b, i) => b.classList.toggle('on', i === (k === 'wishes' ? 1 : 0)));
+      body.animate?.([{ opacity: 0, transform: `translateX(${24 * (k === 'wishes' ? 1 : -1)}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
+      fill();
+    } }));
+    $('#content').replaceChildren(el('div', { className: 's-seg', style: 'margin-bottom:14px' }, thumb, ...bs), body);
+    fill();
   },
   profile() {
     if (!me) { title(t('profile')); return gate(); }
@@ -358,16 +401,25 @@ const VIEWS = {
     const list = carte.pois().filter(p => !filter || p.category === filter).map(p => ({ ...p, d: carte.metres(point, p) })).filter(p => p.d <= 500).sort((a, b) => a.d - b.d).slice(0, 25);
     $('#content').replaceChildren(categories(),
       el('div', { style: 'margin:10px 0' }, button('manual', 'btn main', () => go(me ? 'form' : 'profile', { name: '', category: null, lat: point.lat, lng: point.lng, address: point.address }))),
-      group(...(list.length ? list.map(p => row(p, `${t(p.category)} · ${p.d} m`, () => go(me ? 'form' : 'detail', { ...p, d: undefined, address: point.address }))) : [empty(point.loading ? 'loading' : 'none')])));
+      group(...(list.length ? list.map(p => row(p, `${t(p.category)} · ${p.d} m`, () => go('detail', { ...p, d: undefined, address: point.address }))) : [empty(point.loading ? 'loading' : 'none')])));
   },
   async detail(p) {
     heading(p.name, p.address);
-    const own = Boolean(me && p.user_id === me.id), media = el('div');
+    const own = Boolean(me && !p.wish && p.user_id === me.id), media = el('div');
+    const mine = p.wish ? p : wishes.find(w => w.name === p.name && Math.abs(w.lat - p.lat) < 1e-4 && Math.abs(w.lng - p.lng) < 1e-4);
+    const heart = own ? [] : [el('button', { className: 'btn wishbtn' + (mine ? ' on' : ''), onclick: async () => {
+      if (!me) { go('profile'); return; }
+      if (await attempt(async () => {
+        if (mine) { await backend.deleteWish(mine.id); wishes = wishes.filter(w => w.id !== mine.id); } else wishes = [await backend.addWish(p, me.id), ...wishes];
+      })) { if (p.wish) { go('mine'); return; } render(); }
+    } }, icon('heart'), t(mine ? 'wishOn' : 'wishAdd'))];
     $('#content').replaceChildren(group(row(p, [t(p.category), p.rating ? '★'.repeat(p.rating) : ''].filter(Boolean).join(' · '), () => carte.focus(p))),
+      ...(p.tags?.length ? [el('div', { className: 'tgrow', style: 'margin-top:10px' }, ...p.tags.map(x => el('span', { className: 'tg', textContent: '#' + x })))] : []),
       el('p', { textContent: p.note || '', style: 'margin-top:12px' }), media,
       el('a', { className: 'btn', style: 'margin-top:12px;text-decoration:none', target: '_blank', rel: 'noopener', textContent: t('route'), href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}` }),
-      el('div', { style: 'margin-top:8px' }, button(own ? 'edit' : 'add', 'btn main', () => go(me ? 'form' : 'profile', own ? p : { name: p.name, category: p.category, lat: p.lat, lng: p.lng, address: p.address }))),
-      ...(me && p.user_id && !own ? [button('report', 'btn red', async () => { if (await attempt(() => backend.report(p))) toast('reported'); })] : []));
+      ...(heart.length ? [el('div', { style: 'margin-top:8px' }, ...heart)] : []),
+      el('div', { style: 'margin-top:8px' }, button(own ? 'edit' : p.wish ? 'wasThere' : 'add', 'btn main', () => go(me ? 'form' : 'profile', own ? p : { name: p.name, category: p.category, lat: p.lat, lng: p.lng, address: p.address, fromWish: mine?.id }))),
+      ...(me && p.user_id && !own && !p.wish ? [button('report', 'btn red', async () => { if (await attempt(() => backend.report(p))) toast('reported'); })] : []));
     cascade($('#content').children);
     if (!p.media_path) return;
     let url = '';
@@ -376,9 +428,9 @@ const VIEWS = {
   // Ajout d'un lieu en 4 étapes.
   form(p) {
     heading(p.id ? t('edit') : t('newPlace'), p.name || p.address);
-    const d = { name: p.name || '', address: p.address || '', category: p.category || null, rating: p.rating || 0, note: p.note || '', is_public: Boolean(p.is_public) };
+    const d = { name: p.name || '', address: p.address || '', category: p.category || null, rating: p.rating || 0, note: p.note || '', is_public: Boolean(p.is_public), tags: [...(p.tags || [])] };
     let file = null, step = 0, busy = false;
-    const N = 4;
+    const N = 5;
     const prog = el('div', { className: 'prog' }, ...Array.from({ length: N }, () => el('i')));
     const area = el('div', { className: 'steps' });
     const prev = el('button', { className: 'btn ghost', ariaLabel: 'Retour' }, icon('left')), next = el('button', { className: 'btn main' });
@@ -418,6 +470,22 @@ const VIEWS = {
         return el('div', { className: 'step' }, el('h2', { textContent: t('stepRate') }), el('p', { className: 'hint', textContent: t('stepRateHint') }), stars, label, note);
       },
       () => {
+        const sel = el('div', { className: 'tgrow' }), sug = el('div', { className: 'tgrow' });
+        const draw = () => {
+          sel.replaceChildren(...d.tags.map(x => el('button', { className: 'tg on', textContent: '#' + x + ' ✕', onclick: () => { d.tags = d.tags.filter(y => y !== x); draw(); } })));
+          sug.replaceChildren(...t('tagList').split('|').filter(x => !d.tags.includes(x)).map(x => el('button', { className: 'tg', textContent: '#' + x, onclick: () => add(x) })));
+        };
+        const add = v => {
+          v = v.trim().toLowerCase().replace(/^#/, '').slice(0, 20);
+          if (!v || d.tags.includes(v) || d.tags.length >= 8) return;
+          d.tags.push(v); draw();
+        };
+        const input = el('input', { className: 'field', placeholder: t('tagAdd'), maxLength: 20, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); add(input.value); input.value = ''; } } });
+        const plus = el('button', { className: 'btn ghost tgplus', ariaLabel: t('tagAdd'), onclick: () => { add(input.value); input.value = ''; } }, icon('plus'));
+        draw();
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepTags') }), el('p', { className: 'hint', textContent: t('stepTagsHint') }), el('div', { className: 'tgin' }, input, plus), sel, sug);
+      },
+      () => {
         const drop = el('label', { className: 'drop' });
         const fill = () => {
           if (!file) { drop.replaceChildren(icon('camera'), el('span', { textContent: t('mediaPick') }), input); return; }
@@ -450,12 +518,13 @@ const VIEWS = {
       if (busy) return;
       busy = true; sync();
       const item = { ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: d.name.trim(), address: d.address.trim(), category: d.category, rating: d.rating, note: d.note.trim(),
-        is_public: d.is_public, media_path: p.media_path || null, media_type: p.media_type || null };
+        is_public: d.is_public, media_path: p.media_path || null, media_type: p.media_type || null, tags: d.tags, hadTags: Array.isArray(p.tags) };
       let saved = null;
       await attempt(async () => {
         const upload = file && !file.type.startsWith('video') ? await shrink(file, 1600) : file;
         saved = await backend.savePlace(item, upload, me.id);
         places = await backend.placesOf(me.id);
+        if (p.fromWish) { try { await backend.deleteWish(p.fromWish); wishes = wishes.filter(w => w.id !== p.fromWish); } catch (e) { console.warn(e); } }
       });
       busy = false; sync();
       if (!saved) return;
@@ -472,7 +541,7 @@ const VIEWS = {
     let armed = false;
     const remove = button('deleteAccount', 'btn red', async () => {
       if (!armed) { armed = true; remove.textContent = t('confirm'); return; }
-      if (await attempt(() => backend.deleteAccount(me, places))) { me = null; places = []; go('home'); showAuth(); }
+      if (await attempt(() => backend.deleteAccount(me, places))) { me = null; places = []; wishes = []; try { localStorage.removeItem('repere-cache'); } catch { /* rien */ } go('home'); showAuth(); }
     });
     const lockSwitch = el('input', { type: 'checkbox', className: 'sw', checked: Boolean(me?.is_private), onchange: async e => {
       const wanted = e.target.checked;
@@ -491,6 +560,11 @@ function drawPins() {
     const element = el('button', { className: 'marker', ariaLabel: p.name, onclick: e => { e.stopPropagation(); go('detail', p); } }, icon(p.category));
     element.style.background = COLOR[p.category];
     return { element, lat: p.lat, lng: p.lng };
+  });
+  if (!viewing && me) wishes.filter(w => !filter || w.category === filter).forEach(w => {
+    const element = el('button', { className: 'marker wish', ariaLabel: w.name, onclick: e => { e.stopPropagation(); go('detail', { ...w, wish: true }); } }, icon('heart'));
+    element.style.setProperty('--c', COLOR[w.category]);
+    list.push({ element, lat: w.lat, lng: w.lng });
   });
   const target = ['nearby', 'detail', 'form'].includes(screen[0]) ? screen[1] : null;
   if (target && !source.some(p => p.id === target.id)) list.push({ element: el('div', { className: 'here' }), lat: target.lat, lng: target.lng });
@@ -583,6 +657,7 @@ carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
   $('#stars').style.visibility = far ? 'visible' : 'hidden';
   if (far) sky.start(); else sky.stop();
 });
+netState();
 render();
 (async () => {
   const t0 = Date.now();
@@ -594,3 +669,4 @@ render();
   await wait(Math.max(0, 2200 - (Date.now() - t0)));
   chain = chain.then(splashHide);
 })();
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

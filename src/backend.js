@@ -3,7 +3,13 @@ const backend = (() => {
   const { SUPABASE_URL: url, SUPABASE_KEY: key } = window.CONFIG;
   const ready = Boolean(url && key && window.supabase);
   const sb = ready ? window.supabase.createClient(url, key, { auth: { flowType: 'pkce', detectSessionInUrl: false } }) : null;
-  const check = ({ data, error }) => { if (error) throw error; return data; };
+  const friendly = e => {
+    const m = `${e?.message || ''} ${e?.details || ''}`;
+    if (/tags/.test(m) && /column|schema cache/.test(m)) return 'Étiquettes pas encore activées : exécutez supabase/mise-a-jour-2.sql dans Supabase';
+    if (/wishes/.test(m) && /relation|schema cache|table/.test(m)) return 'Envies pas encore activées : exécutez supabase/mise-a-jour-2.sql dans Supabase';
+    return e?.message;
+  };
+  const check = ({ data, error }) => { if (error) { try { error.message = friendly(error); } catch { /* lecture seule */ } throw error; } return data; };
   const native = () => window.Capacitor?.Plugins || {};
   const REDIRECT = 'fr.repere.app://auth';
 
@@ -76,6 +82,8 @@ const backend = (() => {
     placesOf: async userId => check(await sb.from('places').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
     async savePlace(place, file, userId) {
       const { id, ...row } = place;
+      if (Array.isArray(row.tags) && !row.tags.length && !place.hadTags) delete row.tags;
+      delete row.hadTags;
       row.user_id = userId;
       const old = row.media_path;
       if (file) {
@@ -86,6 +94,9 @@ const backend = (() => {
       if (file && old) await sb.storage.from('media').remove([old]);
       return saved;
     },
+    wishesOf: async userId => check(await sb.from('wishes').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
+    addWish: async (w, userId) => check(await sb.from('wishes').insert({ name: w.name, address: w.address || '', category: w.category, lat: w.lat, lng: w.lng, user_id: userId }).select().single()),
+    deleteWish: async id => check(await sb.from('wishes').delete().eq('id', id)),
     async deletePlace(place) {
       if (place.media_path) check(await sb.storage.from('media').remove([place.media_path]));
       check(await sb.from('places').delete().eq('id', place.id));

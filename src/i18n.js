@@ -40,3 +40,17 @@ Object.assign(T, {
   seeMap: ['Voir sa carte', 'See their map', 'Ver su mapa', 'عرض خريطته'], mapOf: ['Carte de', 'Map of', 'Mapa de', 'خريطة'], noPublic: ['Aucun lieu public pour le moment.', 'No public places yet.', 'Aún no hay lugares públicos.', 'لا أماكن عامة بعد.'],
 });
 Object.assign(T, { done: ['Enregistré', 'Saved', 'Guardado', 'تم الحفظ'] });
+Object.assign(T, {
+  offlineBar: ['Vous êtes en mode hors connexion', 'You are offline', 'Estás sin conexión', 'أنت في وضع عدم الاتصال'],
+  needOnline: ['Indisponible hors connexion', 'Unavailable offline', 'No disponible sin conexión', 'غير متاح بدون اتصال'],
+  wishTab: ['Envie d’y aller', 'Want to go', 'Quiero ir', 'أرغب بالذهاب'],
+  wishAdd: ['Envie d’y aller', 'Want to go', 'Quiero ir', 'أرغب بالذهاب'],
+  wishOn: ['Dans mes envies', 'In my wishlist', 'En mis deseos', 'في قائمتي'],
+  wasThere: ['J’y suis allé', 'I’ve been', 'Ya fui', 'زرته'],
+  noWishes: ['Touchez « Envie d’y aller » sur un lieu pour le garder ici.', 'Tap “Want to go” on a place to keep it here.', 'Toca «Quiero ir» en un lugar para guardarlo aquí.', 'اضغط «أرغب بالذهاب» على مكان لحفظه هنا.'],
+  stepTags: ['Des étiquettes ?', 'Any tags?', '¿Etiquetas?', 'وسوم؟'],
+  stepTagsHint: ['Choisissez ou créez les vôtres.', 'Pick or create your own.', 'Elige o crea las tuyas.', 'اختر أو أنشئ وسومك.'],
+  tagAdd: ['Nouvelle étiquette', 'New tag', 'Nueva etiqueta', 'وسم جديد'],
+  tagList: ['romantique|pas cher|calme|familial|entre amis|vue|terrasse|végétarien|brunch|incontournable', 'romantic|cheap|quiet|family|with friends|view|terrace|vegetarian|brunch|must-see', 'romántico|barato|tranquilo|familiar|con amigos|vistas|terraza|vegetariano|brunch|imprescindible', 'رومانسي|رخيص|هادئ|عائلي|مع الأصدقاء|إطلالة|شرفة|نباتي|برانش|لا يفوت'],
+  allTags: ['Tout', 'All', 'Todo', 'الكل'],
+});

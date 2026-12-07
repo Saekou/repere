@@ -19,6 +19,14 @@ Si vous aviez déjà exécuté `supabase/base.sql` avant l'ajout des profils pri
 `supabase/mise-a-jour-1.sql` de la même façon (« SQL Editor » > « Run »). Sans cela, l'application fonctionne
 mais l'option « Profil privé » n'apparaît pas.
 
+Pour les étiquettes personnalisées et « Envie d'y aller », exécutez aussi une fois
+`supabase/mise-a-jour-2.sql` (sans effet si déjà fait, vous pouvez le relancer).
+
+## Widget et mode hors connexion
+Le widget d'écran d'accueil existe sur Android uniquement (appui long sur l'écran d'accueil > Widgets > Findys).
+Les tuiles de carte déjà vues restent visibles hors connexion sur Android ; sur iPhone seuls vos lieux et envies
+sont conservés.
+
 ## Google et Twitch (facultatif)
 Créer des identifiants chez Google Cloud ou dev.twitch.tv avec l'adresse de retour indiquée par
 Supabase, puis activer le fournisseur dans Supabase. Le bouton apparaît alors dans l'application,
