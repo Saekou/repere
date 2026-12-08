@@ -4,7 +4,7 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', locate: '<path d="m21 3-7.5 18-2.5-8-8-2.5Z"/>', star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>',
   resto: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 5-3 10h3"/>', cafe: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>', shop: '<path d="M5 8h14l-1 13H6ZM9 10V6a3 3 0 0 1 6 0v4"/>',
   market: '<path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>', activity: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4ZM14 7v10"/>', nature: '<path d="m12 3 6 8h-3l4 6H5l4-6H6ZM12 17v4"/>', other: '<path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', undo: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>', share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/>', translate: '<path d="M4 5h9M8 3v2M6 5c1 4 4 7 7 8M12 5c-1 4-4 7-8 8M14 20l4-9 4 9M15.5 17h5"/>', heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>', check: '<path d="m5 12 5 5 9-10"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
+  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', undo: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>', share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/>', translate: '<path d="M4 5h9M8 3v2M6 5c1 4 4 7 7 8M12 5c-1 4-4 7-8 8M14 20l4-9 4 9M15.5 17h5"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chev: '<path d="m9 5 7 7-7 7"/>', heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>', check: '<path d="m5 12 5 5 9-10"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
 };
 const COLOR = { resto: '#ff9500', cafe: '#a2845e', shop: '#ffb800', market: '#34aadc', activity: '#af52de', nature: '#34c759', other: '#ff3b30' };
 const PAGES = ['search', 'mine', 'profile', 'settings', 'user', 'edit', 'around', 'trip', 'trash', 'recap'];
@@ -16,9 +16,9 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem('repere-' 
 const write = (k, v) => { try { localStorage.setItem('repere-' + k, JSON.stringify(v)); } catch { /* préférence non gardée */ } };
 
 let viewing = null, me = null, places = [], wishes = [], tab = 'places', tagPick = null, screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
-let trash = [], three = false, myPos = null, lastBucket = -1, lastTab = null;
+let trash = [], myPos = null, lastBucket = -1, lastTab = null;
 let accent = read('accent', 'blue'), mapStyle = read('mapStyle', 'classic'), textSize = read('textSize', 'm'), recapOn = read('recapOn', false), remindOn = read('remindOn', false);
-let calm = read('calm', matchMedia('(prefers-reduced-motion: reduce)').matches);
+let calm = read('calm', false);
 let lang = read('lang', 'fr'), theme = read('theme', 'dark'), searched = read('searched', []);
 
 // « Animations réduites » : toutes les animations deviennent instantanées.
@@ -78,37 +78,38 @@ function buildFinder() {
   const box = $('#finder'), list = el('div', { className: 'flist' });
   const input = el('input', { placeholder: t('finder'), autocapitalize: 'none', autocomplete: 'off', enterKeyHint: 'search' });
   const clear = el('button', { className: 'x', ariaLabel: 'Effacer', hidden: true, onclick: () => { input.value = ''; list.replaceChildren(); clear.hidden = true; input.focus(); } }, icon('close'));
+  const SPRING = 'cubic-bezier(.3,1.7,.5,1)';
   let timer = 0, n = 0;
-  input.onfocus = () => box.classList.add('focus');
+  input.onfocus = () => { box.classList.add('focus'); box.querySelector('.fbar .i')?.animate?.([{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.35) rotate(-14deg)', offset: .4 }, { transform: 'scale(1) rotate(0)' }], { duration: 600, easing: SPRING }); };
   input.onblur = () => box.classList.remove('focus');
-  box.addEventListener('pointerdown', e => {
-    const r = box.getBoundingClientRect(), d = el('span', { className: 'ripple' });
-    d.style.left = `${e.clientX - r.left - 120}px`; d.style.top = `${e.clientY - r.top - 120}px`;
-    box.append(d); setTimeout(() => d.remove(), 950);
-  });
+  // Petit rebond quand on touche la barre.
+  box.addEventListener('pointerdown', () => box.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(.95)', offset: .35 }, { transform: 'scale(1.025)', offset: .7 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' }));
+  const show = (rows, bad) => {
+    list.replaceChildren(...rows);
+    if (!rows.length) return;
+    list.animate?.([{ opacity: 0, transform: 'scaleY(.6) translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: SPRING });
+    [...list.children].forEach((r, k) => r.animate?.([{ opacity: 0, transform: 'translateY(-18px) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 60 + k * 60, easing: SPRING, fill: 'backwards' }));
+  };
   input.oninput = () => {
-    clear.hidden = !input.value; clearTimeout(timer);
+    const was = clear.hidden; clear.hidden = !input.value; clearTimeout(timer);
+    if (was && !clear.hidden) clear.animate?.([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: .6 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
     const q = input.value.trim();
     if (q.length < 2) { list.replaceChildren(); return; }
     timer = setTimeout(async () => {
-      const id = ++n; let found = [];
-      try { found = await carte.search(q, lang); } catch { /* hors ligne */ }
+      const id = ++n; let found = [], failed = false;
+      try { found = await carte.search(q, lang); } catch (e) { console.warn(e); failed = true; }
       if (id !== n) return;
-      list.replaceChildren(...(found.length ? found.slice(0, 6).map(p => el('button', { className: 'frow', onmousedown: e => e.preventDefault(), onclick: () => { input.value = ''; clear.hidden = true; list.replaceChildren(); input.blur(); openFound(p, true); } },
-        dot(p.category), el('div', {}, el('b', { textContent: p.name }), el('span', { textContent: p.address })))) : [el('div', { className: 'empty', textContent: t('none') })]));
-      [...list.children].forEach((r, k) => r.animate?.([{ opacity: 0, transform: 'translateY(-12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 55, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' }));
-    }, 300);
+      show(found.length ? found.slice(0, 6).map(p => el('button', { className: 'frow', onmousedown: e => e.preventDefault(), onclick: () => { input.value = ''; clear.hidden = true; list.replaceChildren(); input.blur(); openFound(p, true); } },
+        dot(p.category), el('div', {}, el('b', { textContent: p.name }), el('span', { textContent: p.address })))) : [el('div', { className: 'empty', textContent: t(failed ? 'searchFail' : 'none') })]);
+    }, 280);
   };
-  const bubbles = Array.from({ length: 8 }, (_, k) => {
-    const b = el('span', { className: 'bub' }), s = 8 + (k * 7) % 26;
-    b.style.cssText = `--s:${s}px;left:${6 + k * 12}%;animation-duration:${9 + (k * 3) % 7}s;animation-delay:${-k * 1.7}s`;
-    return b;
-  });
-  box.replaceChildren(...bubbles, el('div', { className: 'fbar' }, icon('search'), input, clear), list);
+  box.replaceChildren(el('div', { className: 'fbar' }, icon('search'), input, clear), list);
 }
 function cascade(items) {
-  [...items].slice(0, 12).forEach((e, i) => e.animate?.([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 40, easing: 'ease-out', fill: 'backwards' }));
+  [...items].slice(0, 14).forEach((e, i) => e.animate?.([{ opacity: 0, transform: 'translateY(26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: i * 55, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }));
 }
+// Chargement : des blocs qui brillent, sans texte.
+const skeleton = (n = 4) => el('div', { className: 'skels' }, ...Array.from({ length: n }, () => el('div', { className: 'skel' }, el('i'), el('div', {}, el('b'), el('s')))));
 function avatar(u, xl) {
   const url = u.preview || backend.avatarUrl(u);
   const a = el('span', { className: 'ava' + (xl ? ' xl' : ''), textContent: url ? '' : (u.name?.[0] || '?').toUpperCase() });
@@ -137,16 +138,16 @@ async function shrink(file, max, square) {
 async function refreshAccount() {
   try {
     me = await backend.me();
-    places = me ? await backend.placesOf(me.id) : [];
-    wishes = []; trash = [];
-    if (me) {
-      try {
-        trash = await backend.trashOf(me.id);
-        const old = trash.filter(p => Date.now() - new Date(p.deleted_at) > 30 * 864e5);
-        for (const p of old) { try { await backend.purge(p); } catch (e) { console.warn(e); } }
-        trash = trash.filter(p => !old.includes(p));
-      } catch (e) { console.warn(e); }
-      try { wishes = await backend.wishesOf(me.id); } catch (e) { console.warn(e); wishes = read('cache', {}).wishes || []; } }
+    if (!me) { places = []; wishes = []; trash = []; return; }
+    const quietly = (fn, fallback) => fn().catch(e => { console.warn(e); return fallback; });
+    [places, trash, wishes] = await Promise.all([
+      backend.placesOf(me.id),
+      quietly(() => backend.trashOf(me.id), []),
+      quietly(() => backend.wishesOf(me.id), read('cache', {}).wishes || []),
+    ]);
+    const old = trash.filter(p => Date.now() - new Date(p.deleted_at) > 30 * 864e5);
+    old.forEach(p => backend.purge(p).catch(e => console.warn(e)));
+    trash = trash.filter(p => !old.includes(p));
   } catch (e) {
     const c = read('cache', null);
     if (navigator.onLine || !c?.me) throw e;
@@ -305,49 +306,69 @@ async function results() {
 }
 
 function wishList() {
-  return [wishes.length ? group(...wishes.map(w => row(w, [t(w.category), w.address].filter(Boolean).join(' · '), () => go('detail', { ...w, wish: true })))) : empty('noWishes')];
+  return [wishes.length ? el('div', { className: 'plist' }, ...wishes.map(w => pcard({ ...w, wish: true }, () => go('detail', { ...w, wish: true }), w.address))) : empty('noWishes')];
 }
 // Profil : photo + chiffres, nom, bio, puis lieux filtrables.
+function pcard(p, fn, extra) {
+  const meta = [t(p.category), p.rating ? '★ ' + p.rating : '', p.draft ? t('draft') : '', me && p.user_id === me.id && !p.is_public && !p.wish && !p.draft ? t('private') : '', p.d ? geo.format(p.d) : '', extra].filter(Boolean).join(' · ');
+  const tile = el('span', { className: 'ptile' }, icon(p.wish ? 'heart' : p.category));
+  const c = el('button', { className: 'place', onclick: fn }, tile,
+    el('div', { className: 'pmain' }, el('b', { textContent: p.name }), el('span', { className: 'pmeta', textContent: meta }),
+      ...(p.tags?.length ? [el('div', { className: 'ptags' }, ...p.tags.slice(0, 3).map(x => el('i', { textContent: '#' + x })))] : [])), icon('chev'));
+  c.style.setProperty('--c', COLOR[p.category]);
+  return c;
+}
 function placesBlock(list, own) {
   const used = Object.keys(COLOR).filter(c => list.some(p => p.category === c));
-  let pick = null, tg = null, minR = 0, maxKm = 0;
+  let pick = null, tg = null, minR = 0, maxKm = 0, open = false;
   const alltags = [...new Set(list.flatMap(p => p.tags || []))].slice(0, 30);
-  const holder = el('div');
+  const holder = el('div', { className: 'plist' }), panel = el('div', { className: 'fpanel' }), head = el('div', { className: 'lhead' });
   const chips = el('div', { className: 's-grid' }), tagRow = el('div', { className: 'tgrow' }), rateRow = el('div', { className: 'tgrow' }), kmRow = el('div', { className: 'tgrow' });
-  const active = () => pick || tg || minR || maxKm;
+  const count = () => [pick, tg, minR, maxKm].filter(Boolean).length;
   const chip = (label, on, fn) => el('button', { className: 'tg' + (on ? ' on' : ''), textContent: label, onclick: fn });
-  const draw = () => {
-    tagRow.replaceChildren(...alltags.map(x => chip('#' + x, tg === x, () => { tg = tg === x ? null : x; draw(); })));
-    rateRow.replaceChildren(el('span', { className: 'fl', textContent: t('minRating') }), ...[3, 4, 5].map(n => chip('★ ' + n + '+', minR === n, () => { minR = minR === n ? 0 : n; draw(); })));
+  const filtered = list.length > 3 || used.length > 1;
+  const drawPanel = () => {
+    tagRow.replaceChildren(...alltags.map(x => chip('#' + x, tg === x, () => { tg = tg === x ? null : x; drawAll(); })));
+    rateRow.replaceChildren(el('span', { className: 'fl', textContent: t('minRating') }), ...[3, 4, 5].map(n => chip('★ ' + n + '+', minR === n, () => { minR = minR === n ? 0 : n; drawAll(); })));
     kmRow.replaceChildren(el('span', { className: 'fl', textContent: t('distance') }), ...[1, 5, 20].map(n => chip('< ' + n + ' km', maxKm === n, async () => {
-      if (maxKm === n) { maxKm = 0; draw(); return; }
+      if (maxKm === n) { maxKm = 0; drawAll(); return; }
       try { await getPos(); maxKm = n; } catch { toast('nogps'); }
-      draw();
-    })), ...(active() ? [el('button', { className: 'link', textContent: t('reset'), onclick: () => { pick = tg = null; minR = maxKm = 0; draw(); } })] : []));
-    chips.replaceChildren(...used.map(c => el('button', { className: 's-cat' + (pick === c ? ' on' : pick ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
+      drawAll();
+    })));
+    chips.replaceChildren(...used.map(c => el('button', { className: 's-cat' + (pick === c ? ' on' : pick ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; drawAll(); } }, dot(c), t(c))));
+    panel.replaceChildren(...(used.length > 1 ? [chips] : []), ...(alltags.length ? [tagRow] : []), rateRow, kmRow,
+      ...(count() ? [el('button', { className: 'link', textContent: t('reset'), onclick: () => { pick = tg = null; minR = maxKm = 0; drawAll(); } })] : []));
+  };
+  const drawHead = () => {
+    head.replaceChildren(el('b', { textContent: String(shownCount) }), el('span', { textContent: ' ' + t('placesTab').toLowerCase() }), el('i', { className: 'sp' }),
+      ...(filtered ? [el('button', { className: 'fbtn' + (open || count() ? ' on' : ''), onclick: () => { open = !open; panel.classList.toggle('open', open); drawHead(); } }, icon('filter'), t('filters'), ...(count() ? [el('em', { textContent: String(count()) })] : []))] : []));
+  };
+  let shownCount = list.length;
+  function drawAll() {
+    drawPanel();
     let shown = list.filter(p => (!pick || p.category === pick) && (!tg || (p.tags || []).includes(tg)) && (p.rating || 0) >= minR);
     if (maxKm && myPos) shown = shown.map(p => ({ ...p, d: geo.metres(myPos, p) })).filter(p => p.d <= maxKm * 1000).sort((a, b) => a.d - b.d);
-    holder.replaceChildren(shown.length ? group(...shown.map(p => {
-      const lock = me && p.user_id === me.id && !p.is_public ? ' · ' + t('private') : '';
-      const sub = [t(p.category), p.rating ? '★ ' + p.rating : '', p.draft ? t('draft') : '', p.d ? geo.format(p.d) : ''].filter(Boolean).join(' · ') + lock;
-      return row(p, sub, () => go('detail', p));
-    })) : el('div', { className: 'empty', textContent: active() ? t('none') : own ? t('emptyHint') : '' }));
-  };
-  draw();
-  return [...(used.length > 1 ? [chips] : []), ...(alltags.length ? [tagRow] : []), ...(list.length > 3 ? [rateRow, kmRow] : []), holder];
+    shownCount = shown.length; drawHead();
+    holder.replaceChildren(...(shown.length ? shown.map(p => pcard(p, () => go('detail', p))) : [el('div', { className: 'empty', textContent: count() ? t('none') : own ? t('emptyHint') : '' })]));
+    cascade(holder.children);
+  }
+  drawAll();
+  return [head, panel, holder];
 }
 function badgeRow(list, wl) {
   const done = badgesOf(list, wl);
-  return done.length ? [el('h3', { textContent: t('badges') }), el('div', { className: 'badges' }, ...done.map(b => el('div', { className: 'badge2' }, icon(b.icon), el('span', { textContent: t(b.key) }))))] : [];
+  return done.length ? [el('div', { className: 'lhead' }, el('b', { textContent: t('badges') })), el('div', { className: 'badges' }, ...done.map(b => el('div', { className: 'badge2' }, el('span', { className: 'bi' }, icon(b.icon)), el('span', { textContent: t(b.key) }))))] : [];
 }
 function profileCard(u, list, own, noStats) {
-  const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
-  return [
-    el('div', { className: 'phead' }, avatar(u, true), noStats ? el('div', { className: 'pstats' }) : el('div', { className: 'pstats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, t('top')), stat(new Set(list.map(p => p.category)).size, t('cats')))),
-    el('div', { className: 'pname', textContent: u.name }), el('div', { className: 'sub', textContent: '@' + u.handle }),
+  const stat = (n, label) => el('div', { className: 'hs' }, el('b', { textContent: n }), el('span', { textContent: label }));
+  const out = [el('div', { className: 'hero' },
+    el('div', { className: 'ringav' }, avatar(u, true)),
+    el('div', { className: 'pname', textContent: u.name }),
+    el('div', { className: 'phandle', textContent: '@' + u.handle }),
     ...(u.bio ? [el('p', { className: 'pbio', textContent: u.bio })] : []),
-    ...(own ? [button('editProfile', 'btn pedit', () => go('edit'))] : []),
-  ];
+    ...(noStats ? [] : [el('div', { className: 'hstats' }, stat(list.length, t('placesTab')), stat(list.filter(p => p.rating >= 4).length, t('top')), stat(new Set(list.map(p => p.category)).size, t('cats')))]),
+    ...(own ? [el('div', { className: 'hbtns' }, button('editProfile', 'btn main', () => go('edit')), el('button', { className: 'btn sq', ariaLabel: t('settings'), onclick: () => go('settings') }, icon('gear')))] : []))];
+  return out;
 }
 // Un sélecteur de fichier : l'application ne doit pas croire qu'on la quitte.
 const picker = (input, onpick) => { input.className = 'vh'; input.onclick = quiet; input.onchange = e => onpick(e.target.files[0]); return input; };
@@ -395,7 +416,7 @@ const VIEWS = {
     const side = lang === 'ar' ? -1 : 1, thumb = el('i', { className: 's-thumb' });
     thumb.style.transform = tab === 'wishes' ? `translateX(${side * 100}%)` : '';
     const body = el('div');
-    const fill = () => { body.replaceChildren(...(tab === 'wishes' ? wishList() : placesBlock(places, true))); cascade(body.querySelectorAll('.row')); };
+    const fill = () => { body.replaceChildren(...(tab === 'wishes' ? wishList() : placesBlock(places, true))); if (tab === 'wishes') cascade(body.querySelectorAll('.place')); };
     const bs = [['places', t('mine')], ['wishes', t('wishTab')]].map(([k, label]) => el('button', { className: tab === k ? 'on' : '', textContent: label, onclick: () => {
       if (k === tab) return; tab = k;
       thumb.style.transform = k === 'wishes' ? `translateX(${side * 100}%)` : '';
@@ -403,14 +424,22 @@ const VIEWS = {
       body.animate?.([{ opacity: 0, transform: `translateX(${24 * (k === 'wishes' ? 1 : -1)}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
       fill();
     } }));
-    $('#content').replaceChildren(group(link('locate', t('around'), () => go('around')), link('map', t('trip'), () => go('trip', { from: 'mine' }))), el('div', { className: 's-seg', style: 'margin:14px 0' }, thumb, ...bs), body);
+    const tile = (i, label, sub, fn) => el('button', { className: 'qtile', onclick: fn }, el('span', { className: 'qi' }, icon(i)), el('b', { textContent: label }), el('span', { textContent: sub }));
+    $('#content').replaceChildren(el('div', { className: 'qtiles' }, tile('locate', t('around'), `${places.filter(p => !p.draft).length + wishes.length}`, () => go('around')), tile('map', t('trip'), `${places.filter(p => !p.draft).length}`, () => go('trip', { from: 'mine' }))),
+      el('div', { className: 's-seg', style: 'margin:16px 0 12px' }, thumb, ...bs), body);
+    cascade($('#content').querySelectorAll('.qtile'));
     fill();
   },
   profile() {
     if (!me) { title(t('profile')); return gate(); }
     title(t('profile'), el('button', { id: 'burger', ariaLabel: 'Menu', onclick: () => { $('#menu').hidden = !$('#menu').hidden; } }, icon('menu')));
-    const real = places.filter(p => !p.draft);
-    $('#content').replaceChildren(...profileCard(me, real, true), ...(recapOn ? [el('div', { style: 'margin-top:10px' }, group(link('star', `${t('recap')} ${new Date().getFullYear()}`, () => go('recap'))))] : []), ...badgeRow(real, wishes), el('div', { className: 'gap' }), ...placesBlock(places, true));
+    const real = places.filter(p => !p.draft), latest = real.slice(0, 3);
+    $('#content').replaceChildren(...profileCard(me, real, true),
+      ...(recapOn ? [el('button', { className: 'recapcard', onclick: () => go('recap') }, icon('star'), el('div', {}, el('b', { textContent: `${t('recap')} ${new Date().getFullYear()}` }), el('span', { textContent: t('share') })), icon('chev'))] : []),
+      ...badgeRow(real, wishes),
+      ...(latest.length ? [el('div', { className: 'lhead' }, el('b', { textContent: t('mine') }), el('i', { className: 'sp' }), el('button', { className: 'link', textContent: `${t('placesTab')} (${real.length})`, onclick: () => go('mine') })),
+        el('div', { className: 'plist' }, ...latest.map(p => pcard(p, () => go('detail', p))))] : [el('div', { className: 'empty', textContent: t('emptyHint') })]));
+    cascade($('#content').querySelectorAll('.hero > *, .recapcard, .badge2, .place'));
   },
   edit() {
     title(t('editProfile'), back('profile'));
@@ -440,7 +469,7 @@ const VIEWS = {
     const list = carte.pois().filter(p => !filter || p.category === filter).map(p => ({ ...p, d: carte.metres(point, p) })).filter(p => p.d <= 500).sort((a, b) => a.d - b.d).slice(0, 25);
     $('#content').replaceChildren(categories(),
       el('div', { style: 'margin:10px 0' }, button('manual', 'btn main', () => go(me ? 'form' : 'profile', { name: '', category: null, lat: point.lat, lng: point.lng, address: point.address }))),
-      group(...(list.length ? list.map(p => row(p, `${t(p.category)} · ${p.d} m`, () => go('detail', { ...p, d: undefined, address: point.address }))) : [empty(point.loading ? 'loading' : 'none')])));
+      group(...(list.length ? list.map(p => row(p, `${t(p.category)} · ${p.d} m`, () => go('detail', { ...p, d: undefined, address: point.address }))) : [point.loading ? skeleton(4) : empty('none')])));
   },
   async detail(p) {
     heading(p.name, p.address);
@@ -606,14 +635,14 @@ const VIEWS = {
   },
   async around() {
     title(t('around'), back('mine'));
-    $('#content').replaceChildren(empty('loading'));
+    $('#content').replaceChildren(skeleton(5));
     let pos = null;
     try { pos = await getPos(); } catch { if (screen[0] === 'around') $('#content').replaceChildren(empty('nogps')); return; }
     if (screen[0] !== 'around') return;
     const all = [...places.filter(p => !p.draft), ...wishes.map(w => ({ ...w, wish: true }))].map(p => ({ ...p, d: geo.metres(pos, p) })).sort((a, b) => a.d - b.d);
     $('#content').replaceChildren(el('p', { className: 'hint', textContent: t('aroundHint') }),
-      all.length ? group(...all.map(p => row(p, `${geo.format(p.d)} · ${t(p.category)}${p.wish ? ' · ♥' : ''}`, () => go('detail', p)))) : empty('aroundNone'));
-    cascade($('#content').querySelectorAll('.row'));
+      all.length ? el('div', { className: 'plist' }, ...all.map(p => pcard(p, () => go('detail', p)))) : empty('aroundNone'));
+    cascade($('#content').querySelectorAll('.place'));
   },
   trip(arg) {
     const from = arg?.from || 'mine';
@@ -795,15 +824,14 @@ function go(name, data) {
 }
 async function explore(point) {
   $('#menu').hidden = true;
-  const here = { ...point, address: t('loading'), loading: true };
+  const here = { ...point, address: '', loading: true };
   go('nearby', here);
   const [where] = await Promise.all([carte.address(point), carte.focus(point)]);
   if (screen[1] !== here) return;
   here.address = where; here.loading = false; render();
 }
 
-const b3d = el('button', { id: 'b3d', hidden: true, ariaLabel: '3D', textContent: '3D', onclick: () => { three = !three; b3d.classList.toggle('on', three); carte.set3d(three); } });
-$('#tools').append(b3d, ...[['globe', () => carte.globe(), 'Globe'], ['plus', () => carte.zoom(1), 'Zoom +'], ['minus', () => carte.zoom(-1), 'Zoom -'],
+$('#tools').append(...[['globe', () => carte.globe(), 'Globe'], ['plus', () => carte.zoom(1), 'Zoom +'], ['minus', () => carte.zoom(-1), 'Zoom -'],
   ['locate', () => (quiet(), navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => carte.goTo({ lat: p.coords.latitude, lng: p.coords.longitude }), () => toast('nogps'), { enableHighAccuracy: true, timeout: 15000 }) : toast('nogps')), 'Position']]
   .map(([i, fn, label]) => el('button', { ariaLabel: label, onclick: fn }, icon(i))));
 {
@@ -837,18 +865,22 @@ carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
   const far = zoom < 6;
   $('#stars').style.visibility = far ? 'visible' : 'hidden';
   if (far && !calm) sky.start(); else sky.stop();
-  $('#b3d').hidden = zoom < 14.5;
 }, z => { if (Math.round(z * 2) !== lastBucket) drawPins(); }, mapStyle);
 netState();
 render();
 (async () => {
   const t0 = Date.now();
-  splashShow('', true);
+  let booted = false;
+  try { booted = sessionStorage.getItem('findys-booted') === '1'; sessionStorage.setItem('findys-booted', '1'); } catch { /* rien */ }
+  if (booted) S.classList.remove('on', 'play'); else splashShow('', true);
   if (location.search.includes('code=')) await returned(location.href);
   await attempt(refreshAccount);
   render();
   if (!me && !read('guest', false) && $('#auth').hidden) showAuth();
-  await wait(Math.max(0, 2200 - (Date.now() - t0)));
-  chain = chain.then(splashHide);
+  if (!booted) { await wait(Math.max(0, 2200 - (Date.now() - t0))); chain = chain.then(splashHide); }
 })();
-if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Ancienne version : un service worker pouvait bloquer la carte ; on le supprime.
+try {
+  navigator.serviceWorker?.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+  window.caches?.delete('findys-tuiles-1').catch(() => {});
+} catch { /* rien */ }

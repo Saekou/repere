@@ -32,6 +32,6 @@ Object.assign(JA, {
   filters: 'フィルター', minRating: '最低評価', distance: '距離', reset: 'リセット', badges: 'バッジ',
   bFirst: '最初の一歩', bTen: '10スポット', bCafe: 'カフェ10軒', bResto: 'レストラン10軒', bTop: 'お気に入り5つ', bPhoto: 'フォトグラファー', bTags: 'タグ職人', bWish: 'ドリーマー', bFive: '5つの目的地', bGlobe: '世界旅行者',
   recap: 'まとめ', recapPlaces: '追加したスポット', recapCountries: '目的地', recapCities: '都市', recapFav: 'お気に入りカテゴリ', recapBest: '最高評価', share: 'シェア', recapEmpty: '今年スポットを追加するとまとめが見られます。',
-  translate: '翻訳', original: '原文を見る', transFail: '翻訳できませんでした', back: '戻る', build3d: '3D', notifOn: '通知をオンにしました', notifDenied: '端末が通知を拒否しました', remindBody: 'すぐ近くです：', ago: '前', daysLeft: '日残り',
+  translate: '翻訳', original: '原文を見る', transFail: '翻訳できませんでした', searchFail: '検索できません。もう一度お試しください。', back: '戻る', build3d: '3D', notifOn: '通知をオンにしました', notifDenied: '端末が通知を拒否しました', remindBody: 'すぐ近くです：', ago: '前', daysLeft: '日残り',
 });
 for (const k of Object.keys(T)) T[k][4] = JA[k] ?? null;

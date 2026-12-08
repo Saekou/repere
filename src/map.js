@@ -1,6 +1,6 @@
 // Carte réelle (OpenStreetMap via OpenFreeMap) avec vue globe.
 const carte = (() => {
-  let map = null, markers = [], isDark = false, kind = 'classic', three = false, tripStop = false;
+  let map = null, markers = [], isDark = false, kind = 'classic', tripStop = false;
   // On ne peut pas dézoomer plus que « la planète entière » : elle occupe presque toute la largeur.
   const minZ = () => Math.max(.6, Math.log2(.46 * Math.min(innerWidth, 440) / 81.5));
   const style = () => 'https://tiles.openfreemap.org/styles/' + (isDark || kind === 'dark' ? 'dark' : 'liberty');
@@ -16,16 +16,7 @@ const carte = (() => {
         map.addSource('dem', { type: 'raster-dem', tileSize: 256, maxzoom: 14, encoding: 'terrarium', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'] });
         map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': .55, 'hillshade-shadow-color': isDark ? '#000000' : '#3b3326', 'hillshade-highlight-color': isDark ? '#5a6068' : '#ffffff' } }, before());
       }
-      apply3d();
     } catch (e) { console.warn(e); }
-  }
-  function apply3d() {
-    if (!map.getSource('openmaptiles')) return;
-    const has = map.getStyle().layers.some(l => l.id === 'b3d');
-    if (three && !has) {
-      map.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
-        paint: { 'fill-extrusion-color': isDark ? '#3a3f46' : '#d9d4c8', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .88 } }, before());
-    } else if (!three && has) map.removeLayer('b3d');
   }
 
   function category(kind) {
@@ -42,7 +33,11 @@ const carte = (() => {
     return Math.round(Math.hypot(x, y) * 6371000);
   }
   const AREA = { country: 4.5, state: 6.5, county: 8.5, city: 11, district: 13, locality: 13 };
-  const photon = async path => (await (await fetch('https://photon.komoot.io/' + path)).json()).features;
+  const fetchJson = async url => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(timer); }
+  };
+  const photon = async path => (await fetchJson('https://photon.komoot.io/' + path)).features;
 
   return {
     metres,
@@ -56,7 +51,8 @@ const carte = (() => {
         map.on('move', () => { const c = map.getCenter(); onMove?.(c, map.getZoom()); });
         let loaded = false;
         map.once('load', () => { loaded = true; });
-        setTimeout(() => { if (!loaded) onError(); }, 10000);
+        setTimeout(() => { if (!loaded) map.setStyle(style()); }, 12000);
+        setTimeout(() => { if (!loaded) onError(); }, 30000);
         map.on('click', e => {
           const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
           // De loin, un toucher rapproche ; de près, il propose les lieux autour.
@@ -67,12 +63,6 @@ const carte = (() => {
     },
     theme(dark, look) { if (map && (dark !== isDark || (look || 'classic') !== kind)) { isDark = dark; kind = look || 'classic'; map.setStyle(style()); } },
     zoomLevel: () => map?.getZoom() ?? 0,
-    set3d(on) {
-      three = on;
-      if (!map) return;
-      apply3d();
-      map.easeTo({ pitch: on ? 58 : 0, duration: 900 });
-    },
     // Voyage animé : relie les lieux dans l'ordre, la caméra suit. onStop(i) est appelé à chaque étape.
     async trip(list, onStop) {
       if (!map || list.length < 2) return;
@@ -147,13 +137,24 @@ const carte = (() => {
     },
     async search(text, lang = 'fr') {
       const c = this.center();
-      const found = await photon(`api/?limit=10&lat=${c.lat}&lon=${c.lng}&lang=${lang === 'fr' ? 'fr' : 'en'}&q=${encodeURIComponent(text)}`);
-      return found.map(f => {
-        const q = f.properties, [lng, lat] = f.geometry.coordinates, name = q.name || [q.housenumber, q.street].filter(Boolean).join(' ');
-        const zoom = AREA[q.type], area = zoom !== undefined, address = !area && (q.type === 'street' || ['place', 'highway', 'building'].includes(q.osm_key));
-        return { name, category: category(`${q.osm_value} ${q.osm_key}`) || 'other', lat, lng, kind: area ? 'area' : address ? 'address' : 'poi', zoom: zoom || 17,
-          address: (area ? [q.state, q.country] : [q.street, q.city, q.country]).filter(x => x && x !== name).join(', ') };
-      }).filter(p => p.name);
+      let found = null;
+      try {
+        found = (await photon(`api/?limit=10&lat=${c.lat}&lon=${c.lng}&lang=${lang === 'fr' ? 'fr' : 'en'}&q=${encodeURIComponent(text)}`)).map(f => {
+          const q = f.properties, [lng, lat] = f.geometry.coordinates, name = q.name || [q.housenumber, q.street].filter(Boolean).join(' ');
+          const zoom = AREA[q.type], area = zoom !== undefined, address = !area && (q.type === 'street' || ['place', 'highway', 'building'].includes(q.osm_key));
+          return { name, category: category(`${q.osm_value} ${q.osm_key}`) || 'other', lat, lng, kind: area ? 'area' : address ? 'address' : 'poi', zoom: zoom || 17,
+            address: (area ? [q.state, q.country] : [q.street, q.city, q.country]).filter(x => x && x !== name).join(', ') };
+        }).filter(p => p.name);
+      } catch (e) { console.warn('Photon', e); }
+      if (found?.length) return found;
+      // Secours : Nominatim (OpenStreetMap), si Photon ne répond pas ou ne trouve rien.
+      const r = await fetchJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=0&accept-language=${lang === 'fr' ? 'fr' : 'en'}&q=${encodeURIComponent(text)}`);
+      const NOM = { country: 4.5, state: 6.5, region: 6.5, county: 8.5, city: 11, town: 11, village: 11, municipality: 11, suburb: 13, district: 13, quarter: 13, neighbourhood: 13 };
+      return r.map(x => {
+        const parts = String(x.display_name || '').split(', '), zoom = NOM[x.addresstype] ?? NOM[x.type], area = zoom !== undefined;
+        return { name: x.name || parts[0], category: category(`${x.type} ${x.class}`) || 'other', lat: +x.lat, lng: +x.lon, kind: area ? 'area' : ['highway', 'building'].includes(x.class) || x.addresstype === 'road' ? 'address' : 'poi',
+          zoom: zoom || 17, address: parts.slice(1, 4).join(', ') };
+      }).filter(p => p.name && Number.isFinite(p.lat));
     },
     markers(list) {
       if (!map) return;
