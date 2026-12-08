@@ -56,6 +56,12 @@ jobs:
       - run: >
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string
           'Votre position sert à centrer la carte.'" ios/App/App/Info.plist
+      - name: Position en arrière-plan (rappels de proximité)
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string 'Pour vous prévenir près d un lieu de vos envies.'" $P
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string location" $P
       - name: Lien de retour après connexion
         run: |
           P=ios/App/App/Info.plist

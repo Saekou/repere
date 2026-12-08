@@ -1,11 +1,13 @@
 // Tout ce qui parle au serveur (Supabase).
 const backend = (() => {
   const { SUPABASE_URL: url, SUPABASE_KEY: key } = window.CONFIG;
+  let legacy = false;
   const ready = Boolean(url && key && window.supabase);
   const sb = ready ? window.supabase.createClient(url, key, { auth: { flowType: 'pkce', detectSessionInUrl: false } }) : null;
   const friendly = e => {
     const m = `${e?.message || ''} ${e?.details || ''}`;
     if (/tags/.test(m) && /column|schema cache/.test(m)) return 'Étiquettes pas encore activées : exécutez supabase/mise-a-jour-2.sql dans Supabase';
+    if (/deleted_at|draft|trip_order|visited_at/.test(m) && /column|schema cache/.test(m)) return 'Mise à jour pas faite : exécutez supabase/mise-a-jour-4.sql dans Supabase';
     if (/wishes/.test(m) && /relation|schema cache|table/.test(m)) return 'Envies pas encore activées : exécutez supabase/mise-a-jour-2.sql dans Supabase';
     return e?.message;
   };
@@ -79,11 +81,31 @@ const backend = (() => {
     },
     profilesById: async ids => (ready && ids.length ? check(await sb.from('profiles').select().in('id', ids)) : []),
     // Les règles de la base ne renvoient que les lieux publics, ou les vôtres.
-    placesOf: async userId => check(await sb.from('places').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
+    // Corbeille : tant que la mise à jour 4 n'est pas faite, on garde l'ancien comportement.
+    async placesOf(userId) {
+      const base = () => sb.from('places').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500);
+      if (!legacy) {
+        const r = await base().is('deleted_at', null);
+        if (!r.error) return r.data;
+        if (!/deleted_at|42703/.test(`${r.error.message} ${r.error.code}`)) check(r);
+        legacy = true;
+      }
+      return check(await base());
+    },
+    trashOf: async userId => (legacy ? [] : check(await sb.from('places').select().eq('user_id', userId).not('deleted_at', 'is', null).order('deleted_at', { ascending: false }).limit(200))),
+    async trash(place) {
+      if (legacy) return this.purge(place);
+      check(await sb.from('places').update({ deleted_at: new Date().toISOString() }).eq('id', place.id));
+    },
+    restore: async place => check(await sb.from('places').update({ deleted_at: null }).eq('id', place.id)),
+    async saveOrder(list) {
+      for (const [i, p] of list.entries()) check(await sb.from('places').update({ trip_order: i, visited_at: p.visited_at || null }).eq('id', p.id));
+    },
     async savePlace(place, file, userId) {
       const { id, ...row } = place;
       if (Array.isArray(row.tags) && !row.tags.length && !place.hadTags) delete row.tags;
-      delete row.hadTags;
+      if (row.draft === false && !place.hadDraft) delete row.draft;
+      delete row.hadTags; delete row.hadDraft;
       row.user_id = userId;
       const old = row.media_path;
       if (file) {
@@ -97,7 +119,7 @@ const backend = (() => {
     wishesOf: async userId => check(await sb.from('wishes').select().eq('user_id', userId).order('created_at', { ascending: false }).limit(500)),
     addWish: async (w, userId) => check(await sb.from('wishes').insert({ name: w.name, address: w.address || '', category: w.category, lat: w.lat, lng: w.lng, user_id: userId }).select().single()),
     deleteWish: async id => check(await sb.from('wishes').delete().eq('id', id)),
-    async deletePlace(place) {
+    async purge(place) {
       if (place.media_path) check(await sb.storage.from('media').remove([place.media_path]));
       check(await sb.from('places').delete().eq('id', place.id));
     },

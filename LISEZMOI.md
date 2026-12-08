@@ -15,12 +15,9 @@ Application Android et iPhone (un seul code, dossier `src/`), compilée par GitH
 Ne jamais coller la clé secrète (`service_role` / `sb_secret_`).
 
 ## Mise à jour d'une base déjà créée
-Si vous aviez déjà exécuté `supabase/base.sql` avant l'ajout des profils privés, exécutez une fois
-`supabase/mise-a-jour-1.sql` de la même façon (« SQL Editor » > « Run »). Sans cela, l'application fonctionne
-mais l'option « Profil privé » n'apparaît pas.
-
-Pour les étiquettes personnalisées et « Envie d'y aller », exécutez aussi une fois
-`supabase/mise-a-jour-2.sql` (sans effet si déjà fait, vous pouvez le relancer).
+Exécutez UNE fois `supabase/mise-a-jour-4.sql` (« SQL Editor » > « Run »). Elle réunit les anciennes mises à jour
+1 (profils privés), 2 (étiquettes, envies) et 3 (corbeille, brouillons, ordre du voyage) ; on peut la relancer sans risque.
+Une base toute neuve n'a besoin que de `supabase/base.sql`.
 
 ## Widget et mode hors connexion
 Le widget d'écran d'accueil existe sur Android uniquement (appui long sur l'écran d'accueil > Widgets > Findys).

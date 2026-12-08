@@ -1,9 +1,32 @@
 // Carte réelle (OpenStreetMap via OpenFreeMap) avec vue globe.
 const carte = (() => {
-  let map = null, markers = [], isDark = false;
+  let map = null, markers = [], isDark = false, kind = 'classic', three = false, tripStop = false;
   // On ne peut pas dézoomer plus que « la planète entière » : elle occupe presque toute la largeur.
   const minZ = () => Math.max(.6, Math.log2(.46 * Math.min(innerWidth, 440) / 81.5));
-  const style = () => 'https://tiles.openfreemap.org/styles/' + (isDark ? 'dark' : 'liberty');
+  const style = () => 'https://tiles.openfreemap.org/styles/' + (isDark || kind === 'dark' ? 'dark' : 'liberty');
+  const before = () => map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+  // Couches ajoutées par-dessus le plan de base selon le style choisi.
+  function decorate() {
+    try {
+      if (kind === 'sat' && !map.getSource('sat')) {
+        map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 13, attribution: 'Sentinel-2 © EOX', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-3857_2020/default/g/{z}/{y}/{x}.jpg'] });
+        map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-opacity': .92, 'raster-saturation': -.1 } }, before());
+      }
+      if (kind === 'relief' && !map.getSource('dem')) {
+        map.addSource('dem', { type: 'raster-dem', tileSize: 256, maxzoom: 14, encoding: 'terrarium', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'] });
+        map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': .55, 'hillshade-shadow-color': isDark ? '#000000' : '#3b3326', 'hillshade-highlight-color': isDark ? '#5a6068' : '#ffffff' } }, before());
+      }
+      apply3d();
+    } catch (e) { console.warn(e); }
+  }
+  function apply3d() {
+    if (!map.getSource('openmaptiles')) return;
+    const has = map.getStyle().layers.some(l => l.id === 'b3d');
+    if (three && !has) {
+      map.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
+        paint: { 'fill-extrusion-color': isDark ? '#3a3f46' : '#d9d4c8', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .88 } }, before());
+    } else if (!three && has) map.removeLayer('b3d');
+  }
 
   function category(kind) {
     if (/restaurant|fast_food|food_court/.test(kind)) return 'resto';
@@ -23,11 +46,12 @@ const carte = (() => {
 
   return {
     metres,
-    start(dark, onTap, onError, onMove) {
+    start(dark, onTap, onError, onMove, onZoomEnd, look) {
       try {
-        isDark = dark;
+        isDark = dark; kind = look || 'classic';
         map = new maplibregl.Map({ container: 'map', style: style(), center: [2.35, 48.85], zoom: 11, minZoom: minZ(), maxZoom: 19, attributionControl: false });
-        map.on('style.load', () => map.setProjection({ type: 'globe' }));
+        map.on('style.load', () => { map.setProjection({ type: 'globe' }); decorate(); });
+        map.on('zoomend', () => onZoomEnd?.(map.getZoom()));
         addEventListener('resize', () => map?.setMinZoom(minZ()));
         map.on('move', () => { const c = map.getCenter(); onMove?.(c, map.getZoom()); });
         let loaded = false;
@@ -41,7 +65,54 @@ const carte = (() => {
         });
       } catch { map = null; onError(); }
     },
-    theme(dark) { if (map && dark !== isDark) { isDark = dark; map.setStyle(style()); } },
+    theme(dark, look) { if (map && (dark !== isDark || (look || 'classic') !== kind)) { isDark = dark; kind = look || 'classic'; map.setStyle(style()); } },
+    zoomLevel: () => map?.getZoom() ?? 0,
+    set3d(on) {
+      three = on;
+      if (!map) return;
+      apply3d();
+      map.easeTo({ pitch: on ? 58 : 0, duration: 900 });
+    },
+    // Voyage animé : relie les lieux dans l'ordre, la caméra suit. onStop(i) est appelé à chaque étape.
+    async trip(list, onStop) {
+      if (!map || list.length < 2) return;
+      tripStop = false;
+      const coords = [[list[0].lng, list[0].lat]];
+      const data = () => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
+      if (!map.getSource('trip')) {
+        map.addSource('trip', { type: 'geojson', data: data() });
+        map.addLayer({ id: 'trip-glow', type: 'line', source: 'trip', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': .25, 'line-blur': 4 } });
+        map.addLayer({ id: 'trip-line', type: 'line', source: 'trip', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0a84ff', 'line-width': 4 } });
+      } else map.getSource('trip').setData(data());
+      const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+      map.jumpTo({ center: coords[0], zoom: Math.max(map.getZoom(), 12), padding: { bottom: 0 } });
+      onStop?.(0); await sleep(900);
+      for (let i = 1; i < list.length && !tripStop; i++) {
+        const a = list[i - 1], b = list[i], d = metres(a, b), ms = Math.min(4200, Math.max(1800, d / 4));
+        const zoom = d < 800 ? 15 : d < 5000 ? 13.5 : d < 50000 ? 11 : d < 500000 ? 7 : 4;
+        map.flyTo({ center: [b.lng, b.lat], zoom, duration: ms, essential: true, padding: { bottom: 0 } });
+        const t0 = performance.now();
+        await new Promise(ok => {
+          const step = now => {
+            const k = Math.min(1, (now - t0) / ms), e = k * k * (3 - 2 * k);
+            coords.length = i; coords.push([a.lng + (b.lng - a.lng) * e, a.lat + (b.lat - a.lat) * e]);
+            map.getSource('trip')?.setData(data());
+            if (k < 1 && !tripStop) requestAnimationFrame(step); else ok();
+          };
+          requestAnimationFrame(step);
+        });
+        if (tripStop) break;
+        onStop?.(i); await sleep(1100);
+      }
+      return !tripStop;
+    },
+    stopTrip() { tripStop = true; },
+    clearTrip() {
+      tripStop = true;
+      if (!map) return;
+      for (const id of ['trip-line', 'trip-glow']) if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource('trip')) map.removeSource('trip');
+    },
     center() { const c = map?.getCenter(); return c ? { lat: c.lat, lng: c.lng } : { lat: 48.85, lng: 2.35 }; },
     globe: () => map?.flyTo({ zoom: minZ() + .05, pitch: 0, bearing: 0, padding: { bottom: 0 }, duration: 3000 }),
     zoom: d => (d > 0 ? map?.zoomIn() : map?.zoomOut()),

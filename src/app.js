@@ -4,19 +4,35 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', locate: '<path d="m21 3-7.5 18-2.5-8-8-2.5Z"/>', star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>',
   resto: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 5-3 10h3"/>', cafe: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>', shop: '<path d="M5 8h14l-1 13H6ZM9 10V6a3 3 0 0 1 6 0v4"/>',
   market: '<path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>', activity: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4ZM14 7v10"/>', nature: '<path d="m12 3 6 8h-3l4 6H5l4-6H6ZM12 17v4"/>', other: '<path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>', check: '<path d="m5 12 5 5 9-10"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
+  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', undo: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>', share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/>', translate: '<path d="M4 5h9M8 3v2M6 5c1 4 4 7 7 8M12 5c-1 4-4 7-8 8M14 20l4-9 4 9M15.5 17h5"/>', heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>', check: '<path d="m5 12 5 5 9-10"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', left: '<path d="m15 5-7 7 7 7"/>',
 };
 const COLOR = { resto: '#ff9500', cafe: '#a2845e', shop: '#ffb800', market: '#34aadc', activity: '#af52de', nature: '#34c759', other: '#ff3b30' };
-const PAGES = ['search', 'mine', 'profile', 'settings', 'user', 'edit'];
+const PAGES = ['search', 'mine', 'profile', 'settings', 'user', 'edit', 'around', 'trip', 'trash', 'recap'];
+const ACCENTS = { blue: ['#007aff', '#0a84ff'], violet: ['#7c4dff', '#9d7bff'], pink: ['#e0245e', '#ff4d85'], orange: ['#f06a00', '#ff8a1f'], green: ['#1c9c4f', '#30d158'], teal: ['#00969a', '#2dd4cf'] };
+const SIZES = { s: .92, m: 1, l: 1.12, xl: 1.26 };
 
 const $ = s => document.querySelector(s);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('repere-' + k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem('repere-' + k, JSON.stringify(v)); } catch { /* préférence non gardée */ } };
 
 let viewing = null, me = null, places = [], wishes = [], tab = 'places', tagPick = null, screen = ['home'], mode = 'profiles', query = '', filter = null, found = [], asked = 0, signup = false, shownScreen = 'home';
+let trash = [], three = false, myPos = null, lastBucket = -1, lastTab = null;
+let accent = read('accent', 'blue'), mapStyle = read('mapStyle', 'classic'), textSize = read('textSize', 'm'), recapOn = read('recapOn', false), remindOn = read('remindOn', false);
+let calm = read('calm', matchMedia('(prefers-reduced-motion: reduce)').matches);
 let lang = read('lang', 'fr'), theme = read('theme', 'dark'), searched = read('searched', []);
 
-const t = k => T[k][Object.keys(LANG).indexOf(lang)];
+// « Animations réduites » : toutes les animations deviennent instantanées.
+const nativeAnimate = Element.prototype.animate;
+Element.prototype.animate = function (keys, opts) { if (calm) opts = typeof opts === 'object' ? { ...opts, duration: 1, delay: 0 } : 1; return nativeAnimate.call(this, keys, opts); };
+function getPos() {
+  return new Promise((ok, ko) => {
+    if (myPos && Date.now() - myPos.t < 60000) { ok(myPos); return; }
+    if (!navigator.geolocation) { ko(new Error('gps')); return; }
+    quiet();
+    navigator.geolocation.getCurrentPosition(p => { myPos = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; ok(myPos); }, ko, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+  });
+}
+const t = k => T[k][Object.keys(LANG).indexOf(lang)] ?? T[k][1];
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function icon(n) { const s = el('span'); s.innerHTML = `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`; return s.firstChild; }
 function dot(c) { const d = el('span', { className: 'dot' }, icon(c)); d.style.background = COLOR[c]; return d; }
@@ -122,8 +138,15 @@ async function refreshAccount() {
   try {
     me = await backend.me();
     places = me ? await backend.placesOf(me.id) : [];
-    wishes = [];
-    if (me) { try { wishes = await backend.wishesOf(me.id); } catch (e) { console.warn(e); wishes = read('cache', {}).wishes || []; } }
+    wishes = []; trash = [];
+    if (me) {
+      try {
+        trash = await backend.trashOf(me.id);
+        const old = trash.filter(p => Date.now() - new Date(p.deleted_at) > 30 * 864e5);
+        for (const p of old) { try { await backend.purge(p); } catch (e) { console.warn(e); } }
+        trash = trash.filter(p => !old.includes(p));
+      } catch (e) { console.warn(e); }
+      try { wishes = await backend.wishesOf(me.id); } catch (e) { console.warn(e); wishes = read('cache', {}).wishes || []; } }
   } catch (e) {
     const c = read('cache', null);
     if (navigator.onLine || !c?.me) throw e;
@@ -133,6 +156,7 @@ async function refreshAccount() {
 // Copie locale : l'app reste utilisable sans réseau, et le widget Android est mis à jour.
 let lastSnap = '';
 setInterval(() => {
+  Reminders.sync(remindOn && Boolean(me), wishes, t('remindBody'));
   const snap = JSON.stringify(me ? { me, places, wishes } : null);
   if (snap === lastSnap) return;
   lastSnap = snap;
@@ -286,21 +310,35 @@ function wishList() {
 // Profil : photo + chiffres, nom, bio, puis lieux filtrables.
 function placesBlock(list, own) {
   const used = Object.keys(COLOR).filter(c => list.some(p => p.category === c));
-  let pick = null, tg = null;
+  let pick = null, tg = null, minR = 0, maxKm = 0;
   const alltags = [...new Set(list.flatMap(p => p.tags || []))].slice(0, 30);
   const holder = el('div');
-  const chips = el('div', { className: 's-grid' }), tagRow = el('div', { className: 'tgrow' });
+  const chips = el('div', { className: 's-grid' }), tagRow = el('div', { className: 'tgrow' }), rateRow = el('div', { className: 'tgrow' }), kmRow = el('div', { className: 'tgrow' });
+  const active = () => pick || tg || minR || maxKm;
+  const chip = (label, on, fn) => el('button', { className: 'tg' + (on ? ' on' : ''), textContent: label, onclick: fn });
   const draw = () => {
-    tagRow.replaceChildren(...alltags.map(x => el('button', { className: 'tg' + (tg === x ? ' on' : ''), textContent: '#' + x, onclick: () => { tg = tg === x ? null : x; draw(); } })));
+    tagRow.replaceChildren(...alltags.map(x => chip('#' + x, tg === x, () => { tg = tg === x ? null : x; draw(); })));
+    rateRow.replaceChildren(el('span', { className: 'fl', textContent: t('minRating') }), ...[3, 4, 5].map(n => chip('★ ' + n + '+', minR === n, () => { minR = minR === n ? 0 : n; draw(); })));
+    kmRow.replaceChildren(el('span', { className: 'fl', textContent: t('distance') }), ...[1, 5, 20].map(n => chip('< ' + n + ' km', maxKm === n, async () => {
+      if (maxKm === n) { maxKm = 0; draw(); return; }
+      try { await getPos(); maxKm = n; } catch { toast('nogps'); }
+      draw();
+    })), ...(active() ? [el('button', { className: 'link', textContent: t('reset'), onclick: () => { pick = tg = null; minR = maxKm = 0; draw(); } })] : []));
     chips.replaceChildren(...used.map(c => el('button', { className: 's-cat' + (pick === c ? ' on' : pick ? ' off' : ''), onclick: () => { pick = pick === c ? null : c; draw(); } }, dot(c), t(c))));
-    const shown = list.filter(p => (!pick || p.category === pick) && (!tg || (p.tags || []).includes(tg)));
+    let shown = list.filter(p => (!pick || p.category === pick) && (!tg || (p.tags || []).includes(tg)) && (p.rating || 0) >= minR);
+    if (maxKm && myPos) shown = shown.map(p => ({ ...p, d: geo.metres(myPos, p) })).filter(p => p.d <= maxKm * 1000).sort((a, b) => a.d - b.d);
     holder.replaceChildren(shown.length ? group(...shown.map(p => {
       const lock = me && p.user_id === me.id && !p.is_public ? ' · ' + t('private') : '';
-      return row(p, [t(p.category), p.rating ? '★ ' + p.rating : ''].filter(Boolean).join(' · ') + lock, () => go('detail', p));
-    })) : el('div', { className: 'empty', textContent: own ? t('emptyHint') : '' }));
+      const sub = [t(p.category), p.rating ? '★ ' + p.rating : '', p.draft ? t('draft') : '', p.d ? geo.format(p.d) : ''].filter(Boolean).join(' · ') + lock;
+      return row(p, sub, () => go('detail', p));
+    })) : el('div', { className: 'empty', textContent: active() ? t('none') : own ? t('emptyHint') : '' }));
   };
   draw();
-  return [...(used.length > 1 ? [chips] : []), ...(alltags.length ? [tagRow] : []), holder];
+  return [...(used.length > 1 ? [chips] : []), ...(alltags.length ? [tagRow] : []), ...(list.length > 3 ? [rateRow, kmRow] : []), holder];
+}
+function badgeRow(list, wl) {
+  const done = badgesOf(list, wl);
+  return done.length ? [el('h3', { textContent: t('badges') }), el('div', { className: 'badges' }, ...done.map(b => el('div', { className: 'badge2' }, icon(b.icon), el('span', { textContent: t(b.key) }))))] : [];
 }
 function profileCard(u, list, own, noStats) {
   const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
@@ -349,7 +387,7 @@ const VIEWS = {
     let list = [];
     if (!(await attempt(async () => { list = await backend.placesOf(u.id); })) || screen[1] !== u) return;
     const seeMap = list.length ? [button('seeMap', 'btn main seemap', () => { viewing = { user: u, places: list }; go('home'); carte.fit(list); })] : [];
-    $('#content').replaceChildren(...profileCard(u, list, false), ...seeMap, el('div', { className: 'gap' }), ...(list.length ? placesBlock(list, false) : [el('div', { className: 'empty', textContent: t('noPublic') })]));
+    $('#content').replaceChildren(...profileCard(u, list, false), ...seeMap, ...badgeRow(list, []), el('div', { className: 'gap' }), ...(list.length ? placesBlock(list, false) : [el('div', { className: 'empty', textContent: t('noPublic') })]));
   },
   mine() {
     title(t('mine'));
@@ -365,13 +403,14 @@ const VIEWS = {
       body.animate?.([{ opacity: 0, transform: `translateX(${24 * (k === 'wishes' ? 1 : -1)}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
       fill();
     } }));
-    $('#content').replaceChildren(el('div', { className: 's-seg', style: 'margin-bottom:14px' }, thumb, ...bs), body);
+    $('#content').replaceChildren(group(link('locate', t('around'), () => go('around')), link('map', t('trip'), () => go('trip', { from: 'mine' }))), el('div', { className: 's-seg', style: 'margin:14px 0' }, thumb, ...bs), body);
     fill();
   },
   profile() {
     if (!me) { title(t('profile')); return gate(); }
     title(t('profile'), el('button', { id: 'burger', ariaLabel: 'Menu', onclick: () => { $('#menu').hidden = !$('#menu').hidden; } }, icon('menu')));
-    $('#content').replaceChildren(...profileCard(me, places, true), el('div', { className: 'gap' }), ...placesBlock(places, true));
+    const real = places.filter(p => !p.draft);
+    $('#content').replaceChildren(...profileCard(me, real, true), ...(recapOn ? [el('div', { style: 'margin-top:10px' }, group(link('star', `${t('recap')} ${new Date().getFullYear()}`, () => go('recap'))))] : []), ...badgeRow(real, wishes), el('div', { className: 'gap' }), ...placesBlock(places, true));
   },
   edit() {
     title(t('editProfile'), back('profile'));
@@ -415,7 +454,18 @@ const VIEWS = {
     } }, icon('heart'), t(mine ? 'wishOn' : 'wishAdd'))];
     $('#content').replaceChildren(group(row(p, [t(p.category), p.rating ? '★'.repeat(p.rating) : ''].filter(Boolean).join(' · '), () => carte.focus(p))),
       ...(p.tags?.length ? [el('div', { className: 'tgrow', style: 'margin-top:10px' }, ...p.tags.map(x => el('span', { className: 'tg', textContent: '#' + x })))] : []),
-      el('p', { textContent: p.note || '', style: 'margin-top:12px' }), media,
+      ...(p.draft ? [el('div', { className: 'tgrow' }, el('span', { className: 'tg on', textContent: t('draft') }))] : []),
+      el('p', { textContent: p.note || '', style: 'margin-top:12px' }, ...(p.note && !own && !p.wish && p.user_id ? [el('br'), (() => {
+        let shown = false;
+        const b = el('button', { className: 'link', style: 'padding:6px 0' }, icon('translate'), ' ' + t('translate'));
+        const note = () => b.parentElement;
+        b.onclick = async () => {
+          const box = note();
+          if (shown) { box.firstChild.textContent = p.note; b.lastChild.textContent = ' ' + t('translate'); shown = false; return; }
+          try { box.firstChild.textContent = await translate(p.note, lang); shown = true; b.lastChild.textContent = ' ' + t('original'); } catch { toast('transFail'); }
+        };
+        return b;
+      })()] : [])), media,
       el('a', { className: 'btn', style: 'margin-top:12px;text-decoration:none', target: '_blank', rel: 'noopener', textContent: t('route'), href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}` }),
       ...(heart.length ? [el('div', { style: 'margin-top:8px' }, ...heart)] : []),
       el('div', { style: 'margin-top:8px' }, button(own ? 'edit' : p.wish ? 'wasThere' : 'add', 'btn main', () => go(me ? 'form' : 'profile', own ? p : { name: p.name, category: p.category, lat: p.lat, lng: p.lng, address: p.address, fromWish: mine?.id }))),
@@ -428,7 +478,7 @@ const VIEWS = {
   // Ajout d'un lieu en 4 étapes.
   form(p) {
     heading(p.id ? t('edit') : t('newPlace'), p.name || p.address);
-    const d = { name: p.name || '', address: p.address || '', category: p.category || null, rating: p.rating || 0, note: p.note || '', is_public: Boolean(p.is_public), tags: [...(p.tags || [])] };
+    const d = { name: p.name || '', address: p.address || '', category: p.category || null, rating: p.rating || 0, note: p.note || '', is_public: Boolean(p.is_public), tags: [...(p.tags || [])], draft: Boolean(p.draft) };
     let file = null, step = 0, busy = false;
     const N = 5;
     const prog = el('div', { className: 'prog' }, ...Array.from({ length: N }, () => el('i')));
@@ -444,7 +494,15 @@ const VIEWS = {
       () => {
         const name = el('input', { className: 'field', value: d.name, maxLength: 80, placeholder: t('name'), autocomplete: 'off', oninput: e => { d.name = e.target.value; sync(); } });
         const address = el('input', { className: 'field', value: d.address, maxLength: 200, placeholder: t('address'), oninput: e => { d.address = e.target.value; } });
-        return el('div', { className: 'step' }, el('h2', { textContent: t('stepWhere') }), el('p', { className: 'hint', textContent: t('stepWhereHint') }), name, address);
+        const keep = button('saveDraft', 'link', async () => {
+          if (!d.name.trim()) { name.focus(); return; }
+          busy = true; sync();
+          let ok = null;
+          await attempt(async () => { ok = await backend.savePlace({ ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: d.name.trim(), address: d.address.trim(), category: d.category || 'other', rating: d.rating, note: d.note.trim(), is_public: false, media_path: p.media_path || null, media_type: p.media_type || null, tags: d.tags, draft: true, hadTags: Array.isArray(p.tags), hadDraft: true }, null, me.id); places = await backend.placesOf(me.id); });
+          busy = false; sync();
+          if (ok) { toast('draftSaved'); go('mine'); }
+        });
+        return el('div', { className: 'step' }, el('h2', { textContent: t('stepWhere') }), el('p', { className: 'hint', textContent: t('stepWhereHint') }), name, address, el('div', { style: 'margin-top:10px' }, keep));
       },
       () => {
         const tiles = Object.keys(COLOR).map(c => {
@@ -500,7 +558,7 @@ const VIEWS = {
         });
         fill();
         const sw = el('input', { type: 'checkbox', className: 'sw', checked: d.is_public, onchange: e => { d.is_public = e.target.checked; } });
-        const danger = p.id ? [button('remove', 'link danger', async () => { if (await attempt(async () => { await backend.deletePlace(p); places = await backend.placesOf(me.id); })) go('mine'); })] : [];
+        const danger = p.id ? [button('remove', 'link danger', async () => { if (await attempt(async () => { await backend.trash(p); places = await backend.placesOf(me.id); trash = await backend.trashOf(me.id); })) { toast('trashed'); go('mine'); } })] : [];
         return el('div', { className: 'step' }, el('h2', { textContent: t('stepMedia') }), el('p', { className: 'hint', textContent: t('stepMediaHint') }), drop,
           el('label', { className: 'switchrow' }, el('div', {}, el('b', { textContent: t('public') }), el('span', { className: 'sub', textContent: t('publicHint') })), sw), ...danger);
       },
@@ -513,12 +571,14 @@ const VIEWS = {
     }
     wizBack = () => { if (!step || busy) return false; show(step - 1, -1); return true; };
     prev.onclick = wizBack;
-    next.onclick = async () => {
-      if (step < N - 1) { show(step + 1, 1); return; }
-      if (busy) return;
+    const near = q => places.find(x => !x.draft && x.id !== p.id && (geo.metres(x, q) < 40 || (geo.metres(x, q) < 150 && x.name.trim().toLowerCase() === d.name.trim().toLowerCase())));
+    async function commit(dup) {
       busy = true; sync();
-      const item = { ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: d.name.trim(), address: d.address.trim(), category: d.category, rating: d.rating, note: d.note.trim(),
-        is_public: d.is_public, media_path: p.media_path || null, media_type: p.media_type || null, tags: d.tags, hadTags: Array.isArray(p.tags) };
+      const base = { ...(p.id ? { id: p.id } : {}), lat: p.lat, lng: p.lng, name: d.name.trim(), address: d.address.trim(), category: d.category, rating: d.rating, note: d.note.trim(),
+        is_public: d.is_public, media_path: p.media_path || null, media_type: p.media_type || null, tags: d.tags, hadTags: Array.isArray(p.tags), draft: false, hadDraft: p.draft !== undefined };
+      const item = dup ? { ...base, id: dup.id, lat: dup.lat, lng: dup.lng, name: dup.name, address: dup.address || base.address, rating: base.rating || dup.rating,
+        note: [dup.note, base.note].filter((x, i, all) => x && all.indexOf(x) === i).join('\n'), is_public: dup.is_public || base.is_public,
+        media_path: dup.media_path, media_type: dup.media_type, tags: [...new Set([...(dup.tags || []), ...base.tags])].slice(0, 8), hadTags: true, hadDraft: dup.draft !== undefined } : base;
       let saved = null;
       await attempt(async () => {
         const upload = file && !file.type.startsWith('video') ? await shrink(file, 1600) : file;
@@ -527,13 +587,96 @@ const VIEWS = {
         if (p.fromWish) { try { await backend.deleteWish(p.fromWish); wishes = wishes.filter(w => w.id !== p.fromWish); } catch (e) { console.warn(e); } }
       });
       busy = false; sync();
-      if (!saved) return;
+      if (!saved) { if (dup) show(step, 1); return; }
       area.replaceChildren(el('div', { className: 'done' }, (() => { const s = el('span'); s.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="m19 33 9 9 18-20"/></svg>'; return s.firstChild; })(), t('saved')));
       next.disabled = true; prev.style.display = 'none';
       setTimeout(() => { filter = null; go('detail', saved); }, 1200);
+    }
+    next.onclick = async () => {
+      if (step < N - 1) { show(step + 1, 1); return; }
+      if (busy) return;
+      const dup = p.id ? null : near({ lat: p.lat, lng: p.lng });
+      if (!dup) { commit(null); return; }
+      area.replaceChildren(el('div', { className: 'step dup' }, el('h2', { textContent: t('dupTitle') }), el('p', { className: 'hint', textContent: t('dupText').replace('{0}', dup.name) }),
+        button('merge', 'btn main', () => commit(dup)), el('div', { style: 'margin-top:8px' }, button('anyway', 'btn', () => commit(null))), el('div', { style: 'margin-top:8px' }, button('back', 'link', () => show(step, -1)))));
+      next.disabled = true; prev.style.display = 'none';
     };
     $('#content').replaceChildren(prog, area, el('div', { className: 'foot' }, prev, next));
     show(0, 1);
+  },
+  async around() {
+    title(t('around'), back('mine'));
+    $('#content').replaceChildren(empty('loading'));
+    let pos = null;
+    try { pos = await getPos(); } catch { if (screen[0] === 'around') $('#content').replaceChildren(empty('nogps')); return; }
+    if (screen[0] !== 'around') return;
+    const all = [...places.filter(p => !p.draft), ...wishes.map(w => ({ ...w, wish: true }))].map(p => ({ ...p, d: geo.metres(pos, p) })).sort((a, b) => a.d - b.d);
+    $('#content').replaceChildren(el('p', { className: 'hint', textContent: t('aroundHint') }),
+      all.length ? group(...all.map(p => row(p, `${geo.format(p.d)} · ${t(p.category)}${p.wish ? ' · ♥' : ''}`, () => go('detail', p)))) : empty('aroundNone'));
+    cascade($('#content').querySelectorAll('.row'));
+  },
+  trip(arg) {
+    const from = arg?.from || 'mine';
+    title(t('trip'), back(from));
+    const own = places.filter(p => !p.draft);
+    // Ordre global : ordre enregistré, sinon date de visite ou d'ajout.
+    const stamp = p => new Date(p.visited_at || p.created_at).getTime();
+    let order = [...own].sort((a, b) => (a.trip_order ?? 1e9) - (b.trip_order ?? 1e9) || stamp(a) - stamp(b)).map(p => ({ ...p }));
+    const zones = [];
+    for (const p of order) { const z = zones.find(x => geo.metres(x.head, p) < 30000); if (z) z.list.push(p); else zones.push({ head: p, list: [p] }); }
+    let zi = 0;
+    const body = el('div'), zoneRow = el('div', { className: 'tgrow' });
+    const label = z => (z.head.address || '').split(',').pop().trim() || z.head.name;
+    const draw = () => {
+      zoneRow.replaceChildren(...zones.map((z, i) => el('button', { className: 'tg' + (i === zi ? ' on' : ''), textContent: `${label(z)} (${z.list.length})`, onclick: () => { zi = i; draw(); } })));
+      const z = zones[zi];
+      if (!z) { body.replaceChildren(empty('tripNeed')); return; }
+      const list = z.list;
+      const move = (i, d) => {
+        const j = i + d; if (j < 0 || j >= list.length) return;
+        const a = order.indexOf(list[i]), b = order.indexOf(list[j]);
+        [order[a], order[b]] = [order[b], order[a]]; [list[i], list[j]] = [list[j], list[i]]; draw();
+      };
+      body.replaceChildren(group(...list.map((p, i) => el('div', { className: 'row trow' }, dot(p.category),
+        el('div', { className: 'tname' }, el('div', { textContent: `${i + 1}. ${p.name}` }), el('input', { type: 'date', className: 'tdate', value: (p.visited_at || '').slice(0, 10), ariaLabel: t('tripDate'), onchange: e => { p.visited_at = e.target.value || null; } })),
+        el('button', { className: 'circle', ariaLabel: '↑', disabled: i === 0, onclick: () => move(i, -1) }, icon('up')),
+        el('button', { className: 'circle', ariaLabel: '↓', disabled: i === list.length - 1, onclick: () => move(i, 1) }, icon('down'))))));
+    };
+    const play = button('tripPlay', 'btn main', () => { const z = zones[zi]; if (!z || z.list.length < 2) { toast('tripNeed'); return; } playTrip(z.list); });
+    const save = button('save', 'btn', async () => {
+      if (await attempt(async () => { await backend.saveOrder(order); await refreshAccount(); })) toast('done');
+    });
+    $('#content').replaceChildren(el('p', { className: 'hint', textContent: t('tripHint') }), zoneRow, el('div', { style: 'margin:10px 0' }, play), body, el('div', { style: 'margin-top:12px' }, save));
+    draw();
+  },
+  trash() {
+    title(t('trash'), back('settings'));
+    const rows = trash.map(p => {
+      const left = Math.max(0, 30 - Math.floor((Date.now() - new Date(p.deleted_at)) / 864e5));
+      return el('div', { className: 'row trow' }, dot(p.category), el('div', { className: 'tname' }, el('div', { textContent: p.name }), el('div', { className: 'sub', textContent: `${left} ${t('daysLeft')}` })),
+        el('button', { className: 'circle', ariaLabel: t('restore'), onclick: async () => { if (await attempt(async () => { await backend.restore(p); await refreshAccount(); })) render(); } }, icon('undo')),
+        el('button', { className: 'circle', ariaLabel: t('purge'), onclick: async () => { if (await attempt(async () => { await backend.purge(p); await refreshAccount(); })) render(); } }, icon('trash')));
+    });
+    $('#content').replaceChildren(el('p', { className: 'hint', textContent: t('trashHint') }), rows.length ? group(...rows) : empty('trashEmpty'));
+  },
+  recap() {
+    const year = new Date().getFullYear();
+    title(`${t('recap')} ${year}`, back('profile'));
+    const r = recapOf(places, year);
+    if (!r.count) { $('#content').replaceChildren(empty('recapEmpty')); return; }
+    const card = (n, label) => el('div', { className: 'card' }, el('b', { textContent: n }), el('span', { textContent: label }));
+    const labels = { places: t('recapPlaces'), zones: t('recapCountries'), fav: t('recapFav'), favName: r.fav ? t(r.fav) : '', best: t('recapBest'), bestName: r.best?.name || '' };
+    const share = el('button', { className: 'btn main', onclick: async () => {
+      const blob = await recapImage(r, labels, isDark()), file = new File([blob], `findys-${year}.png`, { type: 'image/png' });
+      try {
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Findys ${year}` });
+        else { const a = el('a', { href: URL.createObjectURL(blob), download: file.name }); document.body.append(a); a.click(); a.remove(); }
+      } catch (e) { if (e?.name !== 'AbortError') toast('failed'); }
+    } }, icon('share'), ' ' + t('share'));
+    $('#content').replaceChildren(el('div', { className: 'cards' }, card(r.count, labels.places), card(r.zones, labels.zones),
+      el('div', { className: 'card wide' }, el('span', { textContent: labels.fav }), el('b', { textContent: labels.favName })),
+      ...(r.best ? [el('div', { className: 'card wide' }, el('span', { textContent: labels.best }), el('b', { textContent: `${r.best.name} ${'★'.repeat(r.best.rating)}` }))] : [])), el('div', { style: 'margin-top:14px' }, share));
+    cascade($('#content').querySelectorAll('.card'));
   },
   settings() {
     title(t('settings'), back('profile'));
@@ -548,7 +691,19 @@ const VIEWS = {
       if (await attempt(async () => { await backend.saveProfile({ ...me, is_private: wanted }); await refreshAccount(); })) toast('done'); else e.target.checked = !wanted;
     } });
     const privacy = me ? [el('h3', { textContent: t('privSwitch') }), group(el('label', { className: 'row' }, el('div', {}, el('div', { textContent: t('privSwitch') }), el('div', { className: 'sub', textContent: t('privSwitchHint') })), lockSwitch))] : [];
-    $('#content').replaceChildren(...privacy, el('h3', { textContent: t('theme') }), group(...['auto', 'light', 'dark'].map(k => option(t(k), theme === k, () => { theme = k; write('theme', k); render(); }))),
+    const toggle = (label, hint, key, on, after) => el('label', { className: 'row' }, el('div', {}, el('div', { textContent: label }), el('div', { className: 'sub', textContent: hint })),
+      el('input', { type: 'checkbox', className: 'sw', checked: on, onchange: async e => { const v = e.target.checked; if (after && (await after(v)) === false) { e.target.checked = !v; return; } write(key, v); render(); } }));
+    const swatches = el('div', { className: 'swatches' }, ...Object.entries(ACCENTS).map(([k, [light, darkc]]) => el('button', { className: 'sws' + (accent === k ? ' on' : ''), ariaLabel: k, style: `background:${isDark() ? darkc : light}`, onclick: () => { accent = k; write('accent', k); render(); } })));
+    const styleNames = { classic: 'stClassic', relief: 'stRelief', dark: 'stDark', sat: 'stSat' };
+    const extra = [el('h3', { textContent: t('accent') }), swatches,
+      el('h3', { textContent: t('mapStyle') }), group(...Object.entries(styleNames).map(([k, key]) => option(t(key), mapStyle === k, () => { mapStyle = k; write('mapStyle', k); render(); }))),
+      el('h3', { textContent: t('features') }), group(
+        toggle(t('recapOn'), t('recapHint'), 'recapOn', recapOn, v => { recapOn = v; }),
+        toggle(t('remindOn'), t('remindHint'), 'remindOn', remindOn, async v => { if (v && me && !(await Reminders.enable())) { toast('notifDenied'); return false; } remindOn = v; if (!v) Reminders.disable(); else Reminders.update(wishes, t('remindBody')); })),
+      el('h3', { textContent: t('access') }), group(...Object.keys(SIZES).map(k => option(`${t('textSize')} · ${t('size' + k.toUpperCase())}`, textSize === k, () => { textSize = k; write('textSize', k); render(); })),
+        toggle(t('calm'), t('calmHint'), 'calm', calm, v => { calm = v; })),
+      ...(me ? [el('h3', { textContent: t('trip') }), group(link('map', t('tripEdit'), () => go('trip', { from: 'settings' })), link('trash', `${t('trash')}${trash.length ? ' (' + trash.length + ')' : ''}`, () => go('trash')))] : [])];
+    $('#content').replaceChildren(...privacy, ...extra, el('h3', { textContent: t('theme') }), group(...['auto', 'light', 'dark'].map(k => option(t(k), theme === k, () => { theme = k; write('theme', k); render(); }))),
       el('h3', { textContent: t('language') }), group(...Object.entries(LANG).map(([k, v]) => option(v, lang === k, () => { lang = k; write('lang', k); render(); }))),
       ...(me ? [remove] : []), el('p', { className: 'credit', textContent: 'Cartes © OpenStreetMap, OpenFreeMap, OpenMapTiles' }));
   },
@@ -556,26 +711,47 @@ const VIEWS = {
 
 function drawPins() {
   const source = viewing ? viewing.places : (me ? places : []);
-  const list = source.filter(p => !filter || p.category === filter).map(p => {
-    const element = el('button', { className: 'marker', ariaLabel: p.name, onclick: e => { e.stopPropagation(); go('detail', p); } }, icon(p.category));
-    element.style.background = COLOR[p.category];
-    return { element, lat: p.lat, lng: p.lng };
-  });
-  if (!viewing && me) wishes.filter(w => !filter || w.category === filter).forEach(w => {
-    const element = el('button', { className: 'marker wish', ariaLabel: w.name, onclick: e => { e.stopPropagation(); go('detail', { ...w, wish: true }); } }, icon('heart'));
-    element.style.setProperty('--c', COLOR[w.category]);
-    list.push({ element, lat: w.lat, lng: w.lng });
-  });
+  const items = source.filter(p => !filter || p.category === filter).map(p => ({ lat: p.lat, lng: p.lng, p, wish: false }));
+  if (!viewing && me) wishes.filter(w => !filter || w.category === filter).forEach(w => items.push({ lat: w.lat, lng: w.lng, p: { ...w, wish: true }, wish: true }));
+  const z = carte.zoomLevel(), cell = z < 15 ? 45 / Math.pow(2, z) : 0;
+  lastBucket = Math.round(z * 2);
+  const groups = new Map();
+  items.forEach(it => { const k = cell ? `${Math.floor(it.lng / cell)}:${Math.floor(it.lat / cell)}` : Math.random(); (groups.get(k) || groups.set(k, []).get(k)).push(it); });
+  const list = [];
+  for (const g of groups.values()) {
+    if (g.length > 1) {
+      const lat = g.reduce((a, x) => a + x.lat, 0) / g.length, lng = g.reduce((a, x) => a + x.lng, 0) / g.length;
+      const element = el('button', { className: 'cluster', ariaLabel: String(g.length), onclick: e => { e.stopPropagation(); carte.fit(g.map(x => ({ lat: x.lat, lng: x.lng }))); } }, el('span', { textContent: String(g.length) }));
+      list.push({ element, lat, lng });
+      continue;
+    }
+    const { p, wish } = g[0];
+    const element = el('button', { className: 'marker' + (wish ? ' wish' : '') + (p.draft ? ' draft' : ''), ariaLabel: p.name, onclick: e => { e.stopPropagation(); go('detail', p); } }, icon(wish ? 'heart' : p.category));
+    if (wish) element.style.setProperty('--c', COLOR[p.category]); else element.style.background = COLOR[p.category];
+    list.push({ element, lat: p.lat, lng: p.lng });
+  }
   const target = ['nearby', 'detail', 'form'].includes(screen[0]) ? screen[1] : null;
-  if (target && !source.some(p => p.id === target.id)) list.push({ element: el('div', { className: 'here' }), lat: target.lat, lng: target.lng });
+  if (target && !items.some(x => x.p.id === target.id)) list.push({ element: el('div', { className: 'here' }), lat: target.lat, lng: target.lng });
   carte.markers(list);
   const chip = $('#viewing');
   if (viewing && !PAGES.includes(screen[0])) {
     chip.replaceChildren(el('div', { className: 'chip' }, `${t('mapOf')} ${viewing.user.name}`, el('button', { ariaLabel: t('remove'), onclick: () => { viewing = null; render(); } }, icon('close'))));
-  } else chip.replaceChildren();
+  } else if (!chip.querySelector('.stop')) chip.replaceChildren();
+}
+// Voyage animé : la carte se met en plein écran, le trait relie les lieux dans l'ordre.
+async function playTrip(list) {
+  go('home');
+  const chip = $('#viewing');
+  const stop = el('div', { className: 'chip stop' }, el('span', { id: 'tripname' }), el('button', { ariaLabel: t('stopTrip'), onclick: () => { carte.stopTrip(); } }, icon('close')));
+  chip.replaceChildren(stop);
+  $('#finder').style.display = 'none';
+  const done = await carte.trip(list, i => { const n = $('#tripname'); if (n) n.textContent = `${i + 1}/${list.length} · ${list[i].name}`; });
+  if (done) carte.fit(list);
+  await wait(done ? 5000 : 0);
+  chip.replaceChildren(); $('#finder').style.display = ''; carte.clearTrip();
 }
 function drawNav() {
-  const tab = { home: 'map', settings: 'profile', edit: 'profile', user: 'search' }[screen[0]] || screen[0];
+  const tab = { home: 'map', settings: 'profile', edit: 'profile', user: 'search', around: 'mine', trip: 'mine', trash: 'profile', recap: 'profile' }[screen[0]] || screen[0];
   $('#nav').replaceChildren(...[['map', 'map', 'home'], ['search', 'search', 'search'], ['mine', 'list', 'mine'], ['profile', 'user', 'profile']].map(([key, i, to]) =>
     el('button', { className: tab === key ? 'on' : '', onclick: () => go(to) }, el('span', { className: 'ic' }, icon(i)), t(key))));
   $('#menu').replaceChildren(group(link('user', t('editProfile'), () => go('edit')), link('gear', t('settings'), () => go('settings')), link('close', t('logout'), logout)));
@@ -592,7 +768,11 @@ function render() {
   document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
   document.documentElement.lang = lang;
   for (const id of ['#sheet', '#nav', '#menu']) $(id).dir = lang === 'ar' ? 'rtl' : 'ltr';
-  carte.theme(isDark()); sky.setTheme(isDark());
+  carte.theme(isDark(), mapStyle); sky.setTheme(isDark());
+  const root = document.documentElement, col = ACCENTS[accent] || ACCENTS.blue;
+  root.style.setProperty('--blue', isDark() ? col[1] : col[0]);
+  root.classList.toggle('calm', calm);
+  for (const id of ['#content', '#head', '#menu']) $(id).style.zoom = SIZES[textSize] || 1;
   $('#finder input').placeholder = t('finder');
   $('#finder').style.display = PAGES.includes(name) ? 'none' : '';
   sheet.hidden = name === 'home';
@@ -622,7 +802,8 @@ async function explore(point) {
   here.address = where; here.loading = false; render();
 }
 
-$('#tools').append(...[['globe', () => carte.globe(), 'Globe'], ['plus', () => carte.zoom(1), 'Zoom +'], ['minus', () => carte.zoom(-1), 'Zoom -'],
+const b3d = el('button', { id: 'b3d', hidden: true, ariaLabel: '3D', textContent: '3D', onclick: () => { three = !three; b3d.classList.toggle('on', three); carte.set3d(three); } });
+$('#tools').append(b3d, ...[['globe', () => carte.globe(), 'Globe'], ['plus', () => carte.zoom(1), 'Zoom +'], ['minus', () => carte.zoom(-1), 'Zoom -'],
   ['locate', () => (quiet(), navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => carte.goTo({ lat: p.coords.latitude, lng: p.coords.longitude }), () => toast('nogps'), { enableHighAccuracy: true, timeout: 15000 }) : toast('nogps')), 'Position']]
   .map(([i, fn, label]) => el('button', { ariaLabel: label, onclick: fn }, icon(i))));
 {
@@ -655,8 +836,9 @@ buildFinder();
 carte.start(isDark(), explore, () => toast('offline', true), (c, zoom) => {
   const far = zoom < 6;
   $('#stars').style.visibility = far ? 'visible' : 'hidden';
-  if (far) sky.start(); else sky.stop();
-});
+  if (far && !calm) sky.start(); else sky.stop();
+  $('#b3d').hidden = zoom < 14.5;
+}, z => { if (Math.round(z * 2) !== lastBucket) drawPins(); }, mapStyle);
 netState();
 render();
 (async () => {
