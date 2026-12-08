@@ -97,6 +97,11 @@ const Reminders = (() => {
   };
   async function start() {
     const B = P('BackgroundGeolocation');
+    if (!B && watcher === null && navigator.geolocation) {
+      watcher = navigator.geolocation.watchPosition(p => onLocation({ lat: p.coords.latitude, lng: p.coords.longitude }), () => {}, { enableHighAccuracy: false, maximumAge: 30000 });
+      watcher = { web: watcher };
+      return;
+    }
     if (!B || watcher !== null || starting) return;
     starting = true;
     try {
@@ -107,6 +112,7 @@ const Reminders = (() => {
     const B = P('BackgroundGeolocation');
     if (watcher === null) return;
     const id = watcher; watcher = null;
+    if (id.web !== undefined) { navigator.geolocation.clearWatch(id.web); return; }
     try { await B?.removeWatcher({ id }); } catch { /* déjà arrêté */ }
   }
   return {

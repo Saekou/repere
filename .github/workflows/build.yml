@@ -51,6 +51,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
+      # Ce plugin n'a pas de version iOS compatible : sur iPhone les rappels marchent app ouverte.
+      - run: npm uninstall @capacitor-community/background-geolocation
       - run: npm run www
       - run: npx cap add ios
       - run: >
